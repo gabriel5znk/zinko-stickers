@@ -1,3 +1,8 @@
+- Preparacion de Version 1.3.0 (`versionCode 4`, `versionName 1.3.0`):
+  - Actualizado `build.gradle.kts` incrementando `versionCode` a 4 y `versionName` a `"1.3.0"` para sincronizar exactamente con el release v1.3.0.
+  - La version 1.3.0 incorpora formalmente las 9 features desarrolladas: mover stickers, integracion con compartir de Android, limpieza de fases, tray icon flexible, interfaz minimalista de metadatos, stickers temporales de relleno transparentes (estaticos y animados), recorte inteligente por bounding box de transparencia, paralelismo de compresion WebP y control flexible de velocidad en videos (1x, 2x, 3x / forzar completo).
+  - Compilacion y empaquetado del APK de release en `app/build/outputs/apk/release/app-release.apk`.
+
 - Implementacion de Features 7, 8 y 9 (Recorte Inteligente de Pixeles Transparentes, Optimizacion de Rendimiento y Control Flexible de Velocidad):
   - Feature 7: Recorte Inteligente de Pixeles Transparentes (`StickerProcessor.findContentBounds`, `CropScreen`, `CropAutoFitMode`):
     - Deteccion algoritmica de bounding box en `StickerProcessor.findContentBounds`: escanea filas y columnas desde los 4 extremos aplicando umbral de alfa (`Color.alpha > 10`) para ignorar ruido de compresion y detectar los limites exactos del contenido util.
