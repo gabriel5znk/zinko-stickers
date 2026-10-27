@@ -125,7 +125,10 @@ object StickerProcessor {
             val trayDir = File(context.filesDir, "tray_icons").apply {
                 if (!exists()) mkdirs()
             }
-            val trayFile = File(trayDir, "tray_${packIdentifier}.png")
+            trayDir.listFiles { _, name -> name.startsWith("tray_${packIdentifier}") }?.forEach {
+                try { it.delete() } catch (ignored: Exception) {}
+            }
+            val trayFile = File(trayDir, "tray_${packIdentifier}_${System.currentTimeMillis()}.png")
             context.assets.open(DEFAULT_TRAY_ASSET_NAME).use { input ->
                 FileOutputStream(trayFile).use { output ->
                     input.copyTo(output)
@@ -148,7 +151,26 @@ object StickerProcessor {
         packIdentifier: String
     ): File? {
         if (!sourceFile.exists()) return null
-        val sourceBitmap = BitmapFactory.decodeFile(sourceFile.absolutePath) ?: return null
+        val sourceBitmap: Bitmap? = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                try {
+                    val source = android.graphics.ImageDecoder.createSource(sourceFile)
+                    android.graphics.ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+                        decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                    }
+                } catch (e: Throwable) {
+                    BitmapFactory.decodeFile(sourceFile.absolutePath)
+                        ?: loadSampledBitmap(context, Uri.fromFile(sourceFile), 512)
+                }
+            } else {
+                BitmapFactory.decodeFile(sourceFile.absolutePath)
+                    ?: loadSampledBitmap(context, Uri.fromFile(sourceFile), 512)
+            }
+        } catch (e: Throwable) {
+            loadSampledBitmap(context, Uri.fromFile(sourceFile), 512)
+        }
+
+        if (sourceBitmap == null) return null
 
         return try {
             val trayBitmap = Bitmap.createBitmap(TRAY_SIZE_PX, TRAY_SIZE_PX, Bitmap.Config.ARGB_8888)
@@ -170,7 +192,10 @@ object StickerProcessor {
             val trayDir = File(context.filesDir, "tray_icons").apply {
                 if (!exists()) mkdirs()
             }
-            val trayFile = File(trayDir, "tray_${packIdentifier}.png")
+            trayDir.listFiles { _, name -> name.startsWith("tray_${packIdentifier}") }?.forEach {
+                try { it.delete() } catch (ignored: Exception) {}
+            }
+            val trayFile = File(trayDir, "tray_${packIdentifier}_${System.currentTimeMillis()}.png")
             FileOutputStream(trayFile).use { fos ->
                 trayBitmap.compress(Bitmap.CompressFormat.PNG, 100, fos)
                 fos.flush()
@@ -185,6 +210,150 @@ object StickerProcessor {
             if (!sourceBitmap.isRecycled) {
                 sourceBitmap.recycle()
             }
+        }
+    }
+
+    /**
+     * Procesa cualquier imagen desde una URI (galería u origen externo) como Tray Icon
+     * cumpliendo estrictamente con los requisitos de WhatsApp: 96x96 px exactos, PNG transparente y < 50 KB.
+     */
+    fun processCustomTrayIcon(
+        context: Context,
+        sourceUri: Uri,
+        packIdentifier: String
+    ): File? {
+        val loadedBitmap = loadSampledBitmap(context, sourceUri, maxDimension = 512) ?: return null
+        return try {
+            val trayBitmap = Bitmap.createBitmap(TRAY_SIZE_PX, TRAY_SIZE_PX, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(trayBitmap)
+
+            val srcW = loadedBitmap.width.toFloat()
+            val srcH = loadedBitmap.height.toFloat()
+            val scale = minOf(TRAY_SIZE_PX / srcW, TRAY_SIZE_PX / srcH)
+
+            val matrix = Matrix().apply {
+                postTranslate(-srcW / 2f, -srcH / 2f)
+                postScale(scale, scale)
+                postTranslate(TRAY_SIZE_PX / 2f, TRAY_SIZE_PX / 2f)
+            }
+
+            val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+            canvas.drawBitmap(loadedBitmap, matrix, paint)
+
+            val trayDir = File(context.filesDir, "tray_icons").apply {
+                if (!exists()) mkdirs()
+            }
+            trayDir.listFiles { _, name -> name.startsWith("tray_${packIdentifier}") }?.forEach {
+                try { it.delete() } catch (ignored: Exception) {}
+            }
+            val trayFile = File(trayDir, "tray_${packIdentifier}_${System.currentTimeMillis()}.png")
+            FileOutputStream(trayFile).use { fos ->
+                trayBitmap.compress(Bitmap.CompressFormat.PNG, 100, fos)
+                fos.flush()
+            }
+
+            trayBitmap.recycle()
+            trayFile
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        } finally {
+            if (!loadedBitmap.isRecycled) {
+                loadedBitmap.recycle()
+            }
+        }
+    }
+
+    /**
+     * Crea un sticker WebP transparente (512x512 px, canal alfa 100% transparente, <5 KB)
+     * como marcador de posicion (placeholder) para permitir que el usuario exporte a WhatsApp
+     * inmediatamente aun cuando solo tenga 1 o 2 stickers en el paquete.
+     * Si isAnimated es true, genera un WebP animado valido con 2 fotogramas transparentes de 500ms
+     * para cumplir estrictamente con los requisitos de WhatsApp para packs animados.
+     */
+    fun createTransparentPlaceholderSticker(
+        context: Context,
+        isAnimated: Boolean = false,
+        index: Int = 1
+    ): com.stickerforge.app.model.PackStickerItem? {
+        val stickersDir = File(context.filesDir, "stickers").apply {
+            if (!exists()) mkdirs()
+        }
+        val prefix = if (isAnimated) "placeholder_anim" else "placeholder"
+        val fileName = "${prefix}_${System.currentTimeMillis()}_${index}.webp"
+        val outputFile = File(stickersDir, fileName)
+
+        return try {
+            val bytes: ByteArray = if (isAnimated) {
+                val animBytes = AnimatedWebpEncoder.createTransparentAnimatedWebp(
+                    frameCount = 2,
+                    frameDurationMs = 500
+                )
+                if (animBytes.isNotEmpty()) {
+                    animBytes
+                } else {
+                    val transparentBitmap = Bitmap.createBitmap(TARGET_SIZE_PX, TARGET_SIZE_PX, Bitmap.Config.ARGB_8888)
+                    transparentBitmap.eraseColor(android.graphics.Color.TRANSPARENT)
+                    val stream = ByteArrayOutputStream()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        transparentBitmap.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 100, stream)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        transparentBitmap.compress(Bitmap.CompressFormat.WEBP, 100, stream)
+                    }
+                    transparentBitmap.recycle()
+                    stream.toByteArray()
+                }
+            } else {
+                val transparentBitmap = Bitmap.createBitmap(TARGET_SIZE_PX, TARGET_SIZE_PX, Bitmap.Config.ARGB_8888)
+                transparentBitmap.eraseColor(android.graphics.Color.TRANSPARENT)
+                val stream = ByteArrayOutputStream()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    transparentBitmap.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 100, stream)
+                } else {
+                    @Suppress("DEPRECATION")
+                    transparentBitmap.compress(Bitmap.CompressFormat.WEBP, 100, stream)
+                }
+                transparentBitmap.recycle()
+                stream.toByteArray()
+            }
+
+            FileOutputStream(outputFile).use { fos ->
+                fos.write(bytes)
+                fos.flush()
+            }
+
+            val contentUri = try {
+                FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    outputFile
+                )
+            } catch (e: Exception) {
+                Uri.fromFile(outputFile)
+            }
+
+            val processed = ProcessedSticker(
+                file = outputFile,
+                uri = contentUri,
+                width = TARGET_SIZE_PX,
+                height = TARGET_SIZE_PX,
+                sizeBytes = outputFile.length()
+            )
+
+            com.stickerforge.app.model.PackStickerItem(
+                id = "placeholder_${if (isAnimated) "anim_" else ""}${UUID.randomUUID()}",
+                sourceUri = contentUri,
+                processedSticker = processed,
+                isAnimated = isAnimated,
+                isPlaceholder = true,
+                name = "Espacio disponible",
+                emojis = listOf("⬜"),
+                accessibilityText = "placeholder"
+            )
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
         }
     }
 

@@ -277,7 +277,7 @@ class StickerViewModel(
         if (uris.isEmpty()) return
 
         val activePack = _uiState.value.activePack
-        val currentCount = activePack.count
+        val currentCount = activePack.realCount
         val availableSlots = (30 - currentCount).coerceAtLeast(0)
 
         if (availableSlots <= 0) {
@@ -382,12 +382,14 @@ class StickerViewModel(
 
             _uiState.update { state ->
                 val currentActive = state.activePack
-                val updatedPack = currentActive.copy(
-                    stickers = currentActive.stickers + processedItems,
+                val updatedRealStickers = currentActive.realStickers + processedItems
+                val interimPack = currentActive.copy(
+                    stickers = updatedRealStickers,
                     imageDataVersion = currentActive.nextImageDataVersion()
                 )
+                val balancedPack = balancePlaceholders(context, interimPack)
                 val updatedPacks = state.packs.map { p ->
-                    if (p.id == updatedPack.id) updatedPack else p
+                    if (p.id == balancedPack.id) balancedPack else p
                 }
                 state.copy(
                     isProcessing = false,
@@ -410,7 +412,7 @@ class StickerViewModel(
         onError: (String) -> Unit = {}
     ) {
         val currentPack = _uiState.value.activePack
-        val availableSlots = (30 - currentPack.count).coerceAtLeast(0)
+        val availableSlots = (30 - currentPack.realCount).coerceAtLeast(0)
         if (availableSlots <= 0) {
             val msg = "El paquete ya alcanzo el maximo de 30 stickers permitido por WhatsApp."
             _uiState.update { it.copy(errorMessage = msg) }
@@ -491,12 +493,14 @@ class StickerViewModel(
 
                     _uiState.update { state ->
                         val currentActive = state.activePack
-                        val updatedPack = currentActive.copy(
-                            stickers = currentActive.stickers + newItem,
+                        val updatedRealStickers = currentActive.realStickers + newItem
+                        val interimPack = currentActive.copy(
+                            stickers = updatedRealStickers,
                             imageDataVersion = currentActive.nextImageDataVersion()
                         )
+                        val balancedPack = balancePlaceholders(context, interimPack)
                         val updatedPacks = state.packs.map { p ->
-                            if (p.id == updatedPack.id) updatedPack else p
+                            if (p.id == balancedPack.id) balancedPack else p
                         }
                         state.copy(
                             isProcessing = false,
@@ -683,15 +687,22 @@ class StickerViewModel(
         }
     }
 
-    fun removeStickerFromActivePack(stickerId: String) {
+    fun removeStickerFromActivePack(stickerId: String, context: Context? = null) {
         _uiState.update { state ->
             val activePack = state.activePack
-            val updatedPack = activePack.copy(
-                stickers = activePack.stickers.filterNot { it.id == stickerId },
+            val remainingStickers = activePack.stickers.filterNot { it.id == stickerId }
+            val interimPack = activePack.copy(
+                stickers = remainingStickers,
                 imageDataVersion = activePack.nextImageDataVersion()
             )
+            val balancedPack = if (context != null) {
+                balancePlaceholders(context, interimPack)
+            } else {
+                val reals = remainingStickers.filter { !it.isPlaceholder }
+                if (reals.isEmpty()) interimPack.copy(stickers = emptyList()) else interimPack
+            }
             val updatedPacks = state.packs.map { p ->
-                if (p.id == updatedPack.id) updatedPack else p
+                if (p.id == balancedPack.id) balancedPack else p
             }
             state.copy(packs = updatedPacks)
         }
@@ -714,6 +725,7 @@ class StickerViewModel(
         sticker: PackStickerItem,
         fromPackId: String,
         toPackId: String,
+        context: Context? = null,
         onSuccess: (destinationPackName: String) -> Unit = {},
         onError: (String) -> Unit = {}
     ): Boolean {
@@ -733,7 +745,7 @@ class StickerViewModel(
             return true
         }
 
-        if (toPack.stickers.size >= 30) {
+        if (toPack.realCount >= 30) {
             val err = "El paquete destino ya tiene el maximo permitido de 30 stickers."
             _uiState.update { it.copy(errorMessage = err, movingSticker = null) }
             onError(err)
@@ -753,17 +765,20 @@ class StickerViewModel(
 
         _uiState.update { currentState ->
             val updatedFromPack = fromPack.copy(
-                stickers = fromPack.stickers.filterNot { it.id == sticker.id },
+                stickers = fromPack.realStickers.filterNot { it.id == sticker.id },
                 imageDataVersion = fromPack.nextImageDataVersion()
             )
             val updatedToPack = toPack.copy(
-                stickers = toPack.stickers + sticker,
+                stickers = toPack.realStickers + sticker,
                 imageDataVersion = toPack.nextImageDataVersion()
             )
+            val balancedFrom = if (context != null) balancePlaceholders(context, updatedFromPack) else updatedFromPack
+            val balancedTo = if (context != null) balancePlaceholders(context, updatedToPack) else updatedToPack
+
             val updatedPacks = currentState.packs.map { p ->
                 when (p.id) {
-                    updatedFromPack.id -> updatedFromPack
-                    updatedToPack.id -> updatedToPack
+                    balancedFrom.id -> balancedFrom
+                    balancedTo.id -> balancedTo
                     else -> p
                 }
             }
@@ -785,7 +800,7 @@ class StickerViewModel(
 
         val state = _uiState.value
         val pack = state.packs.firstOrNull { it.id == targetPackId } ?: return
-        val availableSlots = (30 - pack.count).coerceAtLeast(0)
+        val availableSlots = (30 - pack.realCount).coerceAtLeast(0)
         if (availableSlots <= 0) {
             _uiState.update {
                 it.copy(errorMessage = "El paquete ya alcanzo el maximo de 30 stickers permitido por WhatsApp.")
@@ -860,17 +875,19 @@ class StickerViewModel(
             _uiState.update { currentState ->
                 val currentTarget = currentState.packs.firstOrNull { it.id == targetPackId }
                 if (currentTarget != null) {
-                    val updatedPack = currentTarget.copy(
-                        stickers = currentTarget.stickers + processedItems,
+                    val updatedReal = currentTarget.realStickers + processedItems
+                    val interimPack = currentTarget.copy(
+                        stickers = updatedReal,
                         imageDataVersion = currentTarget.nextImageDataVersion()
                     )
+                    val balancedPack = balancePlaceholders(context, interimPack)
                     val updatedPacks = currentState.packs.map { p ->
-                        if (p.id == updatedPack.id) updatedPack else p
+                        if (p.id == balancedPack.id) balancedPack else p
                     }
                     currentState.copy(
                         isProcessing = false,
                         packs = updatedPacks,
-                        activePackId = updatedPack.id,
+                        activePackId = balancedPack.id,
                         currentScreen = CurrentScreen.PACK_DETAIL
                     )
                 } else {
@@ -900,7 +917,7 @@ class StickerViewModel(
             return
         }
 
-        val availableSlots = (30 - pack.count).coerceAtLeast(0)
+        val availableSlots = (30 - pack.realCount).coerceAtLeast(0)
         if (availableSlots <= 0) {
             val msg = "El paquete ya alcanzo el maximo de 30 stickers permitido por WhatsApp."
             _uiState.update { it.copy(errorMessage = msg) }
@@ -982,18 +999,20 @@ class StickerViewModel(
                     _uiState.update { currentState ->
                         val currentTarget = currentState.packs.firstOrNull { it.id == targetPackId }
                         if (currentTarget != null) {
-                            val updatedPack = currentTarget.copy(
-                                stickers = currentTarget.stickers + newItem,
+                            val updatedReal = currentTarget.realStickers + newItem
+                            val interimPack = currentTarget.copy(
+                                stickers = updatedReal,
                                 imageDataVersion = currentTarget.nextImageDataVersion()
                             )
+                            val balancedPack = balancePlaceholders(context, interimPack)
                             val updatedPacks = currentState.packs.map { p ->
-                                if (p.id == updatedPack.id) updatedPack else p
+                                if (p.id == balancedPack.id) balancedPack else p
                             }
                             currentState.copy(
                                 isProcessing = false,
                                 processingProgress = "",
                                 packs = updatedPacks,
-                                activePackId = updatedPack.id,
+                                activePackId = balancedPack.id,
                                 currentScreen = CurrentScreen.PACK_DETAIL,
                                 lastDiagnosticLog = null
                             )
@@ -1081,6 +1100,86 @@ class StickerViewModel(
     }
 
     /**
+     * Ajusta dinámicamente los stickers marcadores de posición (placeholders transparentes de 512x512)
+     * para garantizar que paquetes con 1 o 2 stickers reales alcancen el mínimo estricto de 3 requerido por WhatsApp.
+     * Si el paquete tiene 0 stickers reales o >= 3 reales, los placeholders se eliminan.
+     */
+    fun balancePlaceholders(context: Context, pack: StickerPack): StickerPack {
+        val realStickers = pack.stickers.filter { !it.isPlaceholder }
+        if (realStickers.isEmpty()) {
+            pack.stickers.filter { it.isPlaceholder }.forEach {
+                try { it.processedSticker.file.delete() } catch (ignored: Exception) {}
+            }
+            return pack.copy(stickers = emptyList())
+        }
+
+        if (realStickers.size in 1..2) {
+            val neededPlaceholders = 3 - realStickers.size
+            
+            // Separar placeholders existentes en compatibles (mismo tipo isAnimated que el pack) e incompatibles
+            val (compatiblePlaceholders, incompatiblePlaceholders) = pack.stickers
+                .filter { it.isPlaceholder }
+                .partition { it.isAnimated == pack.isAnimated }
+
+            incompatiblePlaceholders.forEach {
+                try { it.processedSticker.file.delete() } catch (ignored: Exception) {}
+            }
+
+            val finalPlaceholders = mutableListOf<PackStickerItem>()
+
+            // Conservar placeholders compatibles existentes hasta completar los necesarios
+            compatiblePlaceholders.take(neededPlaceholders).forEach {
+                finalPlaceholders.add(it)
+            }
+
+            // Eliminar placeholders sobrantes si los hubiese
+            if (compatiblePlaceholders.size > neededPlaceholders) {
+                compatiblePlaceholders.drop(neededPlaceholders).forEach {
+                    try { it.processedSticker.file.delete() } catch (ignored: Exception) {}
+                }
+            }
+
+            // Generar nuevos placeholders faltantes con el tipo correcto (animado o estatico)
+            val missingCount = neededPlaceholders - finalPlaceholders.size
+            for (i in 1..missingCount) {
+                val placeholder = StickerProcessor.createTransparentPlaceholderSticker(
+                    context = context,
+                    isAnimated = pack.isAnimated,
+                    index = finalPlaceholders.size + 1
+                )
+                if (placeholder != null) {
+                    finalPlaceholders.add(placeholder)
+                }
+            }
+
+            return pack.copy(stickers = realStickers + finalPlaceholders)
+        }
+
+        // 3 o más stickers reales: eliminar todos los placeholders temporales
+        pack.stickers.filter { it.isPlaceholder }.forEach {
+            try { it.processedSticker.file.delete() } catch (ignored: Exception) {}
+        }
+        return pack.copy(stickers = realStickers)
+    }
+
+    /**
+     * Asegura que el paquete activo tenga sus placeholders balanceados y con el tipo de animacion correcto.
+     */
+    fun ensurePlaceholdersBalancedForActivePack(context: Context) {
+        _uiState.update { state ->
+            val balanced = balancePlaceholders(context, state.activePack)
+            if (balanced.stickers != state.activePack.stickers) {
+                val updatedPacks = state.packs.map { p ->
+                    if (p.id == balanced.id) balanced else p
+                }
+                state.copy(packs = updatedPacks)
+            } else {
+                state
+            }
+        }
+    }
+
+    /**
      * Establece el icono de bandeja Pepe Smolder adaptado (96x96 px PNG <50 KB con canal alfa) para el paquete activo.
      */
     fun setPepeSmolderTrayIconForActivePack(context: Context): Boolean {
@@ -1122,7 +1221,7 @@ class StickerViewModel(
             if (pepeSuccess) return true
         }
 
-        val chosenSticker = sourceSticker ?: activePack.stickers.firstOrNull() ?: return false
+        val chosenSticker = sourceSticker ?: activePack.realStickers.firstOrNull() ?: activePack.stickers.firstOrNull() ?: return false
         val trayFile = StickerProcessor.generateTrayIcon(
             context = context,
             sourceFile = chosenSticker.processedSticker.file,
@@ -1144,6 +1243,41 @@ class StickerViewModel(
         } else {
             false
         }
+    }
+
+    /**
+     * Establece el Tray Icon a partir de cualquier imagen de la galería elegida por el usuario.
+     */
+    fun setCustomTrayIconFromUri(context: Context, uri: Uri): Boolean {
+        val activePack = _uiState.value.activePack
+        val trayFile = StickerProcessor.processCustomTrayIcon(
+            context = context,
+            sourceUri = uri,
+            packIdentifier = activePack.identifier
+        )
+        return if (trayFile != null) {
+            _uiState.update { state ->
+                val updatedPack = state.activePack.copy(
+                    trayImageFile = trayFile,
+                    imageDataVersion = state.activePack.nextImageDataVersion()
+                )
+                val updatedPacks = state.packs.map { p ->
+                    if (p.id == updatedPack.id) updatedPack else p
+                }
+                state.copy(packs = updatedPacks)
+            }
+            persistCurrentState()
+            true
+        } else {
+            false
+        }
+    }
+
+    /**
+     * Establece un sticker específico del paquete como Tray Icon.
+     */
+    fun setTrayIconFromSticker(context: Context, sticker: PackStickerItem): Boolean {
+        return generateTrayIconForActivePack(context, sourceSticker = sticker, preferPepeDefault = false)
     }
 
     fun autoAssignDefaultEmojisToUnlabeledStickers() {
@@ -1204,6 +1338,9 @@ class StickerViewModel(
     ): Pair<Intent?, List<String>> {
         val targetPackId = packId ?: _uiState.value.activePackId
         var pack = _uiState.value.packs.firstOrNull { it.id == targetPackId } ?: _uiState.value.activePack
+
+        // Asegurar que paquetes con 1 o 2 stickers tengan sus placeholders transparentes listos para exportar
+        pack = balancePlaceholders(context, pack)
 
         // Si le faltan emojis, asignamos el cuadrado blanco automaticamente para no bloquear exportacion
         if (!pack.allStickersHaveEmojis && pack.stickers.isNotEmpty()) {

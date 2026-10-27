@@ -9,6 +9,7 @@ data class PackStickerItem(
     val processedSticker: ProcessedSticker,
     val cropParams: CropParameters = CropParameters(),
     val isAnimated: Boolean = false,
+    val isPlaceholder: Boolean = false,
     val name: String = "",
     val emojis: List<String> = emptyList(),
     val accessibilityText: String = ""

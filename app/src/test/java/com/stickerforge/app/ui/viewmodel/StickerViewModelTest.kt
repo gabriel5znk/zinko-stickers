@@ -214,4 +214,221 @@ class StickerViewModelTest {
         assertFalse("No se debe permitir mover sticker estatico a pack animado", result)
         assertTrue("Debe informar la incompatibilidad", errorMessage.contains("animado") || errorMessage.contains("estatico"))
     }
+
+    @Test
+    fun testPlaceholderPropertiesOnStickerPack() {
+        val realSticker = com.stickerforge.app.model.PackStickerItem(
+            id = "real-1",
+            sourceUri = mockUri,
+            processedSticker = com.stickerforge.app.model.ProcessedSticker(
+                file = mockFile,
+                uri = mockUri,
+                sizeBytes = 1024L
+            ),
+            isAnimated = false,
+            isPlaceholder = false,
+            emojis = listOf("😀")
+        )
+
+        val placeholderSticker1 = com.stickerforge.app.model.PackStickerItem(
+            id = "placeholder-1",
+            sourceUri = mockUri,
+            processedSticker = com.stickerforge.app.model.ProcessedSticker(
+                file = mockFile,
+                uri = mockUri,
+                sizeBytes = 512L
+            ),
+            isAnimated = false,
+            isPlaceholder = true,
+            emojis = listOf("⬜")
+        )
+
+        val placeholderSticker2 = com.stickerforge.app.model.PackStickerItem(
+            id = "placeholder-2",
+            sourceUri = mockUri,
+            processedSticker = com.stickerforge.app.model.ProcessedSticker(
+                file = mockFile,
+                uri = mockUri,
+                sizeBytes = 512L
+            ),
+            isAnimated = false,
+            isPlaceholder = true,
+            emojis = listOf("⬜")
+        )
+
+        val pack = com.stickerforge.app.model.StickerPack(
+            id = "test-pack-placeholders",
+            name = "Pack de Prueba",
+            stickers = listOf(realSticker, placeholderSticker1, placeholderSticker2)
+        )
+
+        assertEquals("El total de stickers debe ser 3", 3, pack.count)
+        assertEquals("Debe tener 1 sticker real", 1, pack.realCount)
+        assertEquals("Debe tener 2 stickers placeholder", 2, pack.placeholderCount)
+        assertTrue("Debe cumplir la condicion de cantidad para exportar (>=3)", pack.canExportCount)
+        assertEquals("Faltan 2 para llegar al minimo de 3 reales", 2, pack.remainingToMin)
+        assertTrue("Todos los stickers tienen emojis validos", pack.allStickersHaveEmojis)
+    }
+
+    @Test
+    fun testBalancePlaceholdersCleansWhenThreeOrMoreRealStickers() {
+        val context = org.mockito.Mockito.mock(android.content.Context::class.java)
+
+        val realStickers = (1..3).map { index ->
+            com.stickerforge.app.model.PackStickerItem(
+                id = "real-$index",
+                sourceUri = mockUri,
+                processedSticker = com.stickerforge.app.model.ProcessedSticker(
+                    file = mockFile,
+                    uri = mockUri,
+                    sizeBytes = 1024L
+                ),
+                isAnimated = false,
+                isPlaceholder = false
+            )
+        }
+
+        val dummyPlaceholder = com.stickerforge.app.model.PackStickerItem(
+            id = "placeholder-old",
+            sourceUri = mockUri,
+            processedSticker = com.stickerforge.app.model.ProcessedSticker(
+                file = mockFile,
+                uri = mockUri,
+                sizeBytes = 512L
+            ),
+            isAnimated = false,
+            isPlaceholder = true
+        )
+
+        val packWithThreeRealAndOnePlaceholder = com.stickerforge.app.model.StickerPack(
+            id = "pack-3-real",
+            stickers = realStickers + dummyPlaceholder
+        )
+
+        val balanced = viewModel.balancePlaceholders(context, packWithThreeRealAndOnePlaceholder)
+        assertEquals("Al tener 3 reales, los placeholders deben eliminarse", 3, balanced.stickers.size)
+        assertEquals(0, balanced.placeholderCount)
+        assertEquals(3, balanced.realCount)
+    }
+
+    @Test
+    fun testBalancePlaceholdersCleansWhenZeroRealStickers() {
+        val context = org.mockito.Mockito.mock(android.content.Context::class.java)
+
+        val dummyPlaceholder = com.stickerforge.app.model.PackStickerItem(
+            id = "placeholder-old",
+            sourceUri = mockUri,
+            processedSticker = com.stickerforge.app.model.ProcessedSticker(
+                file = mockFile,
+                uri = mockUri,
+                sizeBytes = 512L
+            ),
+            isAnimated = false,
+            isPlaceholder = true
+        )
+
+        val emptyPackWithPlaceholder = com.stickerforge.app.model.StickerPack(
+            id = "pack-empty",
+            stickers = listOf(dummyPlaceholder)
+        )
+
+        val balanced = viewModel.balancePlaceholders(context, emptyPackWithPlaceholder)
+        assertEquals("Al tener 0 reales, no debe haber placeholders", 0, balanced.stickers.size)
+        assertEquals(0, balanced.placeholderCount)
+        assertEquals(0, balanced.realCount)
+    }
+
+    @Test
+    fun testAnimatedPlaceholderPropertiesOnAnimatedPack() {
+        val realAnimatedSticker = com.stickerforge.app.model.PackStickerItem(
+            id = "real-anim-1",
+            sourceUri = mockUri,
+            processedSticker = com.stickerforge.app.model.ProcessedSticker(
+                file = mockFile,
+                uri = mockUri,
+                sizeBytes = 2048L
+            ),
+            isAnimated = true,
+            isPlaceholder = false,
+            emojis = listOf("✨")
+        )
+
+        val placeholderAnim1 = com.stickerforge.app.model.PackStickerItem(
+            id = "placeholder-anim-1",
+            sourceUri = mockUri,
+            processedSticker = com.stickerforge.app.model.ProcessedSticker(
+                file = mockFile,
+                uri = mockUri,
+                sizeBytes = 1024L
+            ),
+            isAnimated = true,
+            isPlaceholder = true,
+            emojis = listOf("⬜")
+        )
+
+        val placeholderAnim2 = com.stickerforge.app.model.PackStickerItem(
+            id = "placeholder-anim-2",
+            sourceUri = mockUri,
+            processedSticker = com.stickerforge.app.model.ProcessedSticker(
+                file = mockFile,
+                uri = mockUri,
+                sizeBytes = 1024L
+            ),
+            isAnimated = true,
+            isPlaceholder = true,
+            emojis = listOf("⬜")
+        )
+
+        val animatedPack = com.stickerforge.app.model.StickerPack(
+            id = "animated-pack-placeholders",
+            name = "Pack Animado de Prueba",
+            isAnimated = true,
+            stickers = listOf(realAnimatedSticker, placeholderAnim1, placeholderAnim2)
+        )
+
+        assertEquals("El total de stickers debe ser 3", 3, animatedPack.count)
+        assertEquals("Debe tener 1 sticker real", 1, animatedPack.realCount)
+        assertEquals("Debe tener 2 stickers placeholder", 2, animatedPack.placeholderCount)
+        assertTrue("Todos los stickers de un pack animado deben ser animados", animatedPack.stickers.all { it.isAnimated })
+        assertTrue("Debe cumplir la condicion de cantidad para exportar (>=3)", animatedPack.canExportCount)
+    }
+
+    @Test
+    fun testBalancePlaceholdersPurgesIncompatibleStaticPlaceholdersFromAnimatedPack() {
+        val context = org.mockito.Mockito.mock(android.content.Context::class.java)
+
+        val realAnimatedSticker = com.stickerforge.app.model.PackStickerItem(
+            id = "real-anim-1",
+            sourceUri = mockUri,
+            processedSticker = com.stickerforge.app.model.ProcessedSticker(
+                file = mockFile,
+                uri = mockUri,
+                sizeBytes = 2048L
+            ),
+            isAnimated = true,
+            isPlaceholder = false
+        )
+
+        val staticPlaceholder = com.stickerforge.app.model.PackStickerItem(
+            id = "static-placeholder-in-anim-pack",
+            sourceUri = mockUri,
+            processedSticker = com.stickerforge.app.model.ProcessedSticker(
+                file = mockFile,
+                uri = mockUri,
+                sizeBytes = 512L
+            ),
+            isAnimated = false, // Incompatible con pack animado!
+            isPlaceholder = true
+        )
+
+        val animatedPackWithStaticPlaceholder = com.stickerforge.app.model.StickerPack(
+            id = "pack-anim-incompatible",
+            isAnimated = true,
+            stickers = listOf(realAnimatedSticker, staticPlaceholder)
+        )
+
+        val balanced = viewModel.balancePlaceholders(context, animatedPackWithStaticPlaceholder)
+        // El placeholder estático incompatible debe ser descartado
+        assertFalse("El placeholder estatico debe ser purgado de un pack animado", balanced.stickers.any { it.isPlaceholder && !it.isAnimated })
+    }
 }

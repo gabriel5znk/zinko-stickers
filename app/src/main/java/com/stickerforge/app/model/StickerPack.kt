@@ -26,11 +26,20 @@ data class StickerPack(
     val count: Int
         get() = stickers.size
 
+    val realStickers: List<PackStickerItem>
+        get() = stickers.filter { !it.isPlaceholder }
+
+    val realCount: Int
+        get() = realStickers.size
+
+    val placeholderCount: Int
+        get() = stickers.count { it.isPlaceholder }
+
     val canExportCount: Boolean
         get() = stickers.size in 3..30
 
     val remainingToMin: Int
-        get() = (3 - stickers.size).coerceAtLeast(0)
+        get() = (3 - realCount).coerceAtLeast(0)
 
     val isFull: Boolean
         get() = stickers.size >= 30

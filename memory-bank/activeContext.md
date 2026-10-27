@@ -1,4 +1,39 @@
-# Active Context: Zinko Stickers
+- Ajustes y Refinamientos de Features 4, 5 y 6 (Feedback de Usuario):
+  - Stickers Relleno Transparentes para Packs Animados (Feature 6):
+    - Problema: En packs animados (`isAnimated = true`), los stickers temporales de relleno fallaban en WhatsApp. La causa raiz era que `createTransparentPlaceholderSticker` generaba un archivo WebP estatico y forzaba `isAnimated = false`. WhatsApp exige estrictamente que en paquetes con `animated_sticker_pack: true` TODOS los stickers sean WebP animados (con chunks `VP8X` con bit 0x02, `ANIM` y al menos 2 chunks `ANMF` con duracion >= 8ms, total < 10s y < 500 KB). Cualquier sticker estatico dentro de un pack animado provoca el rechazo inmediato del paquete por parte del validador de WhatsApp.
+    - Solucion: En `AnimatedWebpEncoder`, se anadio `createTransparentAnimatedWebp(frameCount = 2, frameDurationMs = 500)` para generar archivos WebP animados transparentes validos con 2 fotogramas de 500ms (1.0s total, < 500 KB, 512x512 px) y soporte de fallback sin perdidas (`WEBP_LOSSLESS`).
+    - En `StickerProcessor.createTransparentPlaceholderSticker`, se incorporo el parametro `isAnimated: Boolean`, generando un WebP animado cuando el pack es animado y seteando `isAnimated = true` en el `PackStickerItem`.
+    - En `StickerViewModel.balancePlaceholders`, se anadio particionado y purga automatica de placeholders incompatibles (por ejemplo, si existian placeholders estaticos en un pack animado o viceversa), regenerandolos con el tipo correspondiente.
+    - En `PackDetailScreen` y `PackMetadataReviewScreen`, se anadio sincronizacion en `LaunchedEffect` para garantizar que los placeholders del paquete activo esten balanceados y con el formato de animacion correcto antes de la exportacion.
+    - Nuevas pruebas unitarias agregadas en `StickerViewModelTest` validando el cumplimiento estricto de paquetes animados con placeholders.
+  - Previsualizacion en Vivo del Tray Icon Corregida:
+    - Problema: Al seleccionar el 1er sticker, otro sticker del pack o una imagen de la galeria, la previsualizacion en `PackMetadataReviewScreen` continuaba mostrando Pepe Smolder debido a que el archivo se guardaba con el mismo nombre y Coil mantenia el bitmap en su cache de memoria sin refrescar la vista. Ademas, en stickers animados WebP el decodificador forzaba flags que podian abortar la creacion.
+    - Solucion: En `StickerProcessor`, los iconos de bandeja se generan ahora con nombres con timestamp unico (`tray_${packIdentifier}_${timestamp}.png`) y eliminacion previa de versiones obsoletas. Se removio el flag restrictivo de mutabilidad en `ImageDecoder` para decodificar limpiamente fotogramas de WebP animados con fallback seguro.
+    - En `PackMetadataReviewScreen`, se enlazo la previsualizacion con `key(trayVersionKey)` y claves explicitas de cache de memoria y disco (`memoryCacheKey` / `diskCacheKey`), garantizando la actualizacion visual instantanea al cambiar de icono.
+  - Boton de Autocompletar Emojis Faltantes Fuera de Opciones Avanzadas:
+    - Problema: El boton para asignar emojis faltantes estaba ubicado dentro del bloque plegado de opciones avanzadas tecnicas, requiriendo desplegarlo para una accion que se usa con alta frecuencia.
+    - Solucion: Se extrajo el boton principal a la tarjeta superior de Exportacion a WhatsApp (Card 2), mostrandolo de forma destacada con conteo dinamico (`Autocompletar emojis faltantes (X)`) e icono `AutoAwesome` tan pronto como existan stickers sin etiquetar, ademas de un badge informativo en la tarjeta de resumen (Card 1). En el checklist de opciones avanzadas se conservo un boton sutil secundario.
+  - Limpieza de Archivos de Bandeja en Exportacion:
+    - En `StickerPackStorage`, se anadio limpieza automatica de iconos de bandeja obsoletos en el directorio de exportacion del paquete para evitar acumulacion de archivos antiguos.
+
+- Implementacion de Features 4, 5 y 6 (Tray Icon Flexible, Rediseño Minimalista y Stickers Relleno Transparentes):
+  - Feature 4: Gestion Flexible y Previsualizacion del Tray Icon (`StickerProcessor.processCustomTrayIcon`, `StickerViewModel`, `PackMetadataReviewScreen`):
+    - Procesamiento de imagenes personalizadas desde galeria mediante `PickVisualMedia` convirtiendolas a PNG estricto de 96x96 px con canal alfa y peso menor a 50 KB.
+    - Opciones versatiles en UI: Restaurar Pepe Smolder por defecto, usar 1er sticker, seleccionar libremente cualquier sticker del paquete con `SelectTrayStickerDialog`, o elegir cualquier foto desde la galeria.
+    - Previsualizacion en vivo con patron de transparencia, nombre de archivo y peso en KB.
+  - Feature 5: Rediseño Minimalista de Metadatos y Exportacion Rapida (`PackMetadataReviewScreen`):
+    - Reorganizacion de la jerarquia visual para usuarios casuales:
+      - Bloque Superior: Nombre y autor con acceso inmediato a edicion (`EditPackDetailsDialog`) y badges de resumen.
+      - Accion Principal Destacada: Boton "Anadir a WhatsApp" / "Actualizar en WhatsApp" ubicado prominentemente en la parte superior, eliminando la necesidad de scroll vertical para exportar.
+      - Bloque Medio: Previsualizador y selector flexible del Tray Icon.
+      - Bloque Inferior Desplegable: "Opciones Avanzadas Tecnicas" plegadas por defecto con `AnimatedVisibility` (identificador sin puntos, checklist exhaustivo de validacion de WhatsApp, manifiesto `contents.json` y visor de codigo).
+  - Feature 6: Stickers Relleno Transparentes Temporales (`StickerProcessor.createTransparentPlaceholderSticker`, `StickerViewModel.balancePlaceholders`, `PackDetailScreen`):
+    - Bypass nativo del limite minimo estricto de 3 stickers exigido por WhatsApp:
+      - Al tener 1 o 2 stickers reales, se autogeneran 2 o 1 stickers invisibles (WebP 512x512 px 100% transparentes, emoji ⬜, accesibilidad "placeholder", `<5 KB`).
+      - Modelo `PackStickerItem` y `StickerPack` actualizados con `isPlaceholder`, `realStickers`, `realCount`, `placeholderCount`, `canExportCount` y `remainingToMin`.
+      - Balanceo automatico en ViewModel al anadir imagenes locales o remotas, mover stickers, eliminar stickers o antes de exportar a WhatsApp: si se agregan stickers reales, los placeholders se descartan sin duplicarse; si se borran stickers reales, se reponen para que el paquete conserve la capacidad de exportarse de inmediato.
+      - Representacion visual diferenciada en `PackDetailScreen` mediante `PlaceholderStickerCard` con borde punteado sutil e interaccion para agregar stickers en un toque.
+    - 78 pruebas unitarias ejecutadas y superadas con exito.
 
 - Implementacion de Features 1, 2 y 3 (Mover stickers, Integracion con Compartir de Android, y Limpieza de Fases):
   - Feature 1: Mover y Reorganizar Stickers entre Paquetes (`StickerViewModel.moveStickerToPack` y `MoveStickerDialog`):

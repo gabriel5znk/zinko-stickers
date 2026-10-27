@@ -32,8 +32,19 @@
 | Feature 1 | Mover Stickers entre Paquetes | Completado | Boton en tarjeta, dialogo de seleccion de destino compatible (estatico/animado), creacion rapida de paquete destino y versionado incremental |
 | Feature 2 | Integracion con Menu Compartir de Android | Completado | Intent-filters para ACTION_SEND y ACTION_SEND_MULTIPLE (texto/enlaces, imagenes, videos) y dialogo selector ShareTargetPackDialog |
 | Feature 3 | Limpieza de Nomenclatura de Fases | Completado | Erradicadas todas las menciones a fases en UI, strings.xml y pantallas Compose |
+| Feature 4 | Tray Icon Flexible y Previsualizacion | Completado | Soporte para Pepe Smolder, primer sticker, selector de cualquier sticker del paquete y seleccion de galeria (96x96 px PNG <50 KB) con previsualizacion en vivo reactiva y cache busting |
+| Feature 5 | Rediseño Minimalista de Metadatos | Completado | Boton principal de exportacion en cabecera, boton de autocompletar emojis faltantes visible directamente fuera de opciones avanzadas y opciones tecnicas plegadas |
+| Feature 6 | Stickers Relleno Transparentes | Completado | Autogeneracion de WebP transparentes 512x512 para paquetes estaticos y WebP animados transparentes (<500 KB, 2 cuadros de 500ms, <10s) para paquetes animados, permitiendo exportacion inmediata a WhatsApp en packs de 1 o 2 stickers |
 
 ## Criterios de Aceptacion (Progreso)
+- [x] Tray Icon configurable desde Pepe Smolder, 1er sticker, seleccion de sticker del pack o imagen de galeria recortada y adaptada a 96x96 px PNG <50 KB.
+- [x] Previsualizacion en vivo del Tray Icon que se actualiza inmediatamente reflejando el sticker o imagen seleccionada (sin quedarse fijada en Pepe Smolder).
+- [x] Boton de autocompletar emojis faltantes accesible directamente fuera de las opciones avanzadas tecnicas, en la tarjeta superior de exportacion.
+- [x] Pantalla de metadatos reorganizada con boton de exportacion a WhatsApp accesible en la parte superior sin requerir scroll.
+- [x] Opciones tecnicas avanzadas (identificador, contents.json, checklist detallado) plegadas por defecto en contenedor expandible.
+- [x] Bypass del minimo de 3 stickers de WhatsApp mediante generacion automatica de stickers transparentes para packs con 1 o 2 stickers reales (tanto estaticos como animados).
+- [x] Los stickers de relleno para packs animados se generan en formato WebP animado estricto (VP8X animado, ANIM, ANMF >= 2 frames, <500 KB, <10s) cumpliendo las directrices de WhatsApp.
+- [x] Balanceo automatico de placeholders al anadir o eliminar stickers reales y previsualizacion sutil diferenciada en la cuadricula.
 - [x] Mover stickers entre paquetes valida compatibilidad estatico vs animado y limite de 30 items.
 - [x] Opcion de crear un nuevo paquete directamente desde el dialogo de mover sticker.
 - [x] La aplicacion aparece en la hoja de compartir nativa de Android al enviar imagenes, videos o enlaces de redes sociales.

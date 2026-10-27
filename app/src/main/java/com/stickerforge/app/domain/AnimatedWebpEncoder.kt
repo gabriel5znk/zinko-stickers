@@ -540,8 +540,14 @@ object AnimatedWebpEncoder {
         for (bitmap in bitmaps) {
             val baos = ByteArrayOutputStream()
             bitmap.compress(format, quality, baos)
-            val singleWebp = baos.toByteArray()
-            val subchunks = extractPayloadSubchunks(singleWebp)
+            var singleWebp = baos.toByteArray()
+            var subchunks = extractPayloadSubchunks(singleWebp)
+            if (subchunks.isEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val fallbackBaos = ByteArrayOutputStream()
+                bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 100, fallbackBaos)
+                singleWebp = fallbackBaos.toByteArray()
+                subchunks = extractPayloadSubchunks(singleWebp)
+            }
             if (subchunks.isNotEmpty()) {
                 encodedFrames.add(subchunks)
             }
@@ -604,6 +610,29 @@ object AnimatedWebpEncoder {
         System.arraycopy(sizeBuffer.array(), 0, resultBytes, 4, 4)
 
         return resultBytes
+    }
+
+    /**
+     * Genera los bytes de un archivo WebP animado 100% transparente (512x512 px, <500 KB, <10s)
+     * con 2 fotogramas para cumplir estrictamente con los requisitos de WhatsApp para packs animados.
+     */
+    fun createTransparentAnimatedWebp(
+        frameCount: Int = 2,
+        frameDurationMs: Int = 500
+    ): ByteArray {
+        val bitmaps = mutableListOf<Bitmap>()
+        try {
+            for (i in 0 until frameCount.coerceAtLeast(2)) {
+                val bmp = Bitmap.createBitmap(TARGET_SIZE_PX, TARGET_SIZE_PX, Bitmap.Config.ARGB_8888)
+                bmp.eraseColor(android.graphics.Color.TRANSPARENT)
+                bitmaps.add(bmp)
+            }
+            return encodeToAnimatedWebp(bitmaps, frameDurationMs, quality = 100)
+        } finally {
+            bitmaps.forEach {
+                if (!it.isRecycled) it.recycle()
+            }
+        }
     }
 
     /**

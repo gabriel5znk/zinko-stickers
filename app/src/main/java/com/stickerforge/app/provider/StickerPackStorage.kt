@@ -42,6 +42,9 @@ object StickerPackStorage {
         // 2. Sincronizar icono de bandeja (tray icon)
         val trayFile = pack.trayImageFile ?: File(context.filesDir, "tray_icons/tray_${pack.identifier}.png")
         val destTrayFile = File(packDir, trayFile.name)
+        packDir.listFiles { _, name -> name.startsWith("tray_") && name != destTrayFile.name }?.forEach {
+            try { it.delete() } catch (ignored: Exception) {}
+        }
         if (trayFile.exists()) {
             if (!destTrayFile.exists() || destTrayFile.length() != trayFile.length()) {
                 trayFile.copyTo(destTrayFile, overwrite = true)

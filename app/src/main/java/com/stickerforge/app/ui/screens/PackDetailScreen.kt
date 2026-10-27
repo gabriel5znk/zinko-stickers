@@ -157,6 +157,10 @@ fun PackDetailScreen(
         }
     }
 
+    LaunchedEffect(activePack.id) {
+        viewModel.ensurePlaceholdersBalancedForActivePack(context)
+    }
+
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let { error ->
             snackbarHostState.showSnackbar(error)
@@ -342,7 +346,7 @@ fun PackDetailScreen(
                         viewModel.startMovingSticker(sticker)
                     },
                     onDeleteSticker = { stickerId ->
-                        viewModel.removeStickerFromActivePack(stickerId)
+                        viewModel.removeStickerFromActivePack(stickerId, context)
                     },
                     onAddMore = onAddMediaClick,
                     onProceedToPhase3 = onProceedToPhase3
@@ -374,6 +378,7 @@ fun PackDetailScreen(
                     sticker = sticker,
                     fromPackId = activePack.id,
                     toPackId = destinationPack.id,
+                    context = context,
                     onSuccess = { destName ->
                         coroutineScope.launch {
                             snackbarHostState.showSnackbar(
@@ -396,6 +401,7 @@ fun PackDetailScreen(
                     sticker = sticker,
                     fromPackId = activePack.id,
                     toPackId = newlyCreatedPack.id,
+                    context = context,
                     onSuccess = { destName ->
                         coroutineScope.launch {
                             snackbarHostState.showSnackbar(
@@ -568,13 +574,19 @@ fun PackStickersGrid(
 
         // Elementos de la cuadricula
         items(pack.stickers, key = { it.id }) { stickerItem ->
-            StickerGridCard(
-                stickerItem = stickerItem,
-                onEditCrop = { onEditSticker(stickerItem) },
-                onEditMetadata = { onEditMetadata(stickerItem) },
-                onMove = { onMoveSticker(stickerItem) },
-                onDelete = { onDeleteSticker(stickerItem.id) }
-            )
+            if (stickerItem.isPlaceholder) {
+                PlaceholderStickerCard(
+                    onClick = onAddMore
+                )
+            } else {
+                StickerGridCard(
+                    stickerItem = stickerItem,
+                    onEditCrop = { onEditSticker(stickerItem) },
+                    onEditMetadata = { onEditMetadata(stickerItem) },
+                    onMove = { onMoveSticker(stickerItem) },
+                    onDelete = { onDeleteSticker(stickerItem.id) }
+                )
+            }
         }
 
         // Boton agregar dentro de la cuadricula si aun no esta lleno
@@ -616,10 +628,23 @@ fun PackHeaderStatus(
                     )
                 }
                 Text(
-                    text = stringResource(R.string.pack_count_format, pack.count),
+                    text = if (pack.placeholderCount > 0) {
+                        "${pack.realCount} (+${pack.placeholderCount} temporales) / 30"
+                    } else {
+                        stringResource(R.string.pack_count_format, pack.count)
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     color = if (pack.canExport) EmeraldLight else WarningAmber
+                )
+            }
+
+            if (pack.placeholderCount > 0) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Incluye ${pack.placeholderCount} sticker(s) de relleno transparente temporal para habilitar exportacion a WhatsApp.",
+                    fontSize = 11.sp,
+                    color = EmeraldLight.copy(alpha = 0.9f)
                 )
             }
 
@@ -698,6 +723,55 @@ fun PackHeaderStatus(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun PlaceholderStickerCard(
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = CardDark.copy(alpha = 0.5f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .border(
+                    width = 1.dp,
+                    color = Color(0x44FFFFFF),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                .padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.AddPhotoAlternate,
+                contentDescription = "Espacio disponible",
+                tint = EmeraldLight.copy(alpha = 0.8f),
+                modifier = Modifier.size(26.dp)
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Espacio disponible",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                color = TextSecondary,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+            Text(
+                text = "(Relleno temporal)",
+                fontSize = 8.sp,
+                color = TextSecondary.copy(alpha = 0.7f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
         }
     }
 }

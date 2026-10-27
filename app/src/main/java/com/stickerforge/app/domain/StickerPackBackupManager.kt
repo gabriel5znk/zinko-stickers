@@ -139,6 +139,7 @@ object StickerPackBackupManager {
                         sObj.put("height", sticker.processedSticker.height)
                         sObj.put("size_bytes", sticker.processedSticker.sizeBytes)
                         sObj.put("is_animated", sticker.isAnimated)
+                        sObj.put("is_placeholder", sticker.isPlaceholder)
                         sObj.put("name", sticker.name)
                         sObj.put("accessibility_text", sticker.accessibilityText)
 
@@ -321,6 +322,7 @@ object StickerPackBackupManager {
                         val sHeight = sObj.optInt("height", 512)
                         val sSize = sObj.optLong("size_bytes", destStickerFile.length())
                         val sIsAnimated = sObj.optBoolean("is_animated", isAnimated)
+                        val sIsPlaceholder = sObj.optBoolean("is_placeholder", false)
                         val sName = sObj.optString("name", "Sticker ${j + 1}")
                         val accessibilityText = sObj.optString("accessibility_text", "")
 
@@ -355,6 +357,7 @@ object StickerPackBackupManager {
                             ),
                             cropParams = cropParams,
                             isAnimated = sIsAnimated,
+                            isPlaceholder = sIsPlaceholder,
                             name = sName,
                             emojis = emojis,
                             accessibilityText = accessibilityText
