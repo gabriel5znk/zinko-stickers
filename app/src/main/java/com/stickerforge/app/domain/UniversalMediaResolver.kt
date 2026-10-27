@@ -1,6 +1,8 @@
 package com.stickerforge.app.domain
 
 import android.content.Context
+import com.stickerforge.app.model.VideoDurationMode
+import com.stickerforge.app.model.VideoSpeedConfig
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -55,7 +57,11 @@ object UniversalMediaResolver {
     /**
      * Resuelve y descarga cualquier URL admitida (YouTube, Instagram, TikTok, Twitter/X o enlace directo).
      */
-    fun resolveAndDownload(context: Context, inputUrl: String): UniversalMediaResult {
+    fun resolveAndDownload(
+        context: Context,
+        inputUrl: String,
+        speedConfig: VideoSpeedConfig = VideoSpeedConfig()
+    ): UniversalMediaResult {
         val trimmed = inputUrl.trim()
         DiagnosticLogger.log("UniversalResolver", "resolveAndDownload iniciado para: $trimmed")
 
@@ -66,7 +72,12 @@ object UniversalMediaResolver {
         // 1. YouTube
         if (YouTubeMediaResolver.isYouTubeUrl(trimmed)) {
             DiagnosticLogger.log("UniversalResolver", "Plataforma detectada: YouTube")
-            val ytResult = YouTubeMediaResolver.resolveAndDownload(context, trimmed)
+            val targetBytes = if (speedConfig.mode == VideoDurationMode.FIT_FULL_VIDEO || speedConfig.speedMultiplier > 1.25f) {
+                YouTubeMediaResolver.MAX_VIDEO_DOWNLOAD_BYTES
+            } else {
+                YouTubeMediaResolver.FAST_DOWNLOAD_LIMIT_BYTES
+            }
+            val ytResult = YouTubeMediaResolver.resolveAndDownload(context, trimmed, targetBytes)
             return UniversalMediaResult(
                 file = ytResult.file,
                 platform = SocialPlatform.YOUTUBE,

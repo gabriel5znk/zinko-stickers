@@ -19,6 +19,11 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import com.stickerforge.app.model.CropParameters
+import com.stickerforge.app.model.VideoSpeedConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -47,10 +52,11 @@ object AnimatedWebpEncoder {
         context: Context,
         sourceUri: Uri,
         outputFile: File,
-        cropParams: CropParameters = CropParameters()
+        cropParams: CropParameters = CropParameters(),
+        speedConfig: VideoSpeedConfig = VideoSpeedConfig()
     ): Boolean {
-        DiagnosticLogger.log("WebpEncoder", "processAnimatedMedia iniciado para $sourceUri")
-        val animationData = extractFramesWithTiming(context, sourceUri)
+        DiagnosticLogger.log("WebpEncoder", "processAnimatedMedia iniciado para $sourceUri (mode=${speedConfig.mode}, speed=${speedConfig.speedMultiplier})")
+        val animationData = extractFramesWithTiming(context, sourceUri, speedConfig)
         val frames = animationData.frames
         DiagnosticLogger.log("WebpEncoder", "extractFramesWithTiming retorno ${frames.size} cuadros (duracionPorCuadro=${animationData.frameDurationMs}ms)")
         if (frames.isEmpty()) {
@@ -212,7 +218,8 @@ object AnimatedWebpEncoder {
     @Suppress("DEPRECATION")
     fun extractFramesWithTiming(
         context: Context,
-        uri: Uri
+        uri: Uri,
+        speedConfig: VideoSpeedConfig = VideoSpeedConfig()
     ): AnimationFrames {
         val frames = mutableListOf<Bitmap>()
         val mimeType = context.contentResolver.getType(uri)?.lowercase() ?: ""
@@ -238,8 +245,12 @@ object AnimatedWebpEncoder {
             if (isRiffWebp) {
                 val animatedWebpResult = extractFramesFromAnimatedWebp(webpBytes)
                 if (animatedWebpResult != null && animatedWebpResult.frames.isNotEmpty()) {
-                    DiagnosticLogger.log("WebpEncoder", "extractFramesWithTiming decodifico exitosamente ${animatedWebpResult.frames.size} cuadros desde Animated WebP a ${animatedWebpResult.frameDurationMs}ms/frame")
-                    return animatedWebpResult
+                    val effectiveSpeed = speedConfig.calculateEffectiveMultiplier(
+                        (animatedWebpResult.frames.size * animatedWebpResult.frameDurationMs).toLong()
+                    )
+                    val adjustedDuration = (animatedWebpResult.frameDurationMs / effectiveSpeed).toInt().coerceAtLeast(30)
+                    DiagnosticLogger.log("WebpEncoder", "extractFramesWithTiming decodifico exitosamente ${animatedWebpResult.frames.size} cuadros desde Animated WebP a ${adjustedDuration}ms/frame (speedMultiplier=$effectiveSpeed)")
+                    return AnimationFrames(animatedWebpResult.frames, adjustedDuration)
                 }
             }
         }
@@ -279,21 +290,24 @@ object AnimatedWebpEncoder {
                     val movie = android.graphics.Movie.decodeStream(inStream)
                     if (movie != null && movie.duration() > 0) {
                         val totalDurationMs = movie.duration().toLong()
-                        val effectiveDurationMs = minOf(totalDurationMs, MAX_WHATSAPP_DURATION_MS).coerceAtLeast(300L)
+                        val effectiveSpeed = speedConfig.calculateEffectiveMultiplier(totalDurationMs)
+                        val maxSourceDurationMs = (MAX_WHATSAPP_DURATION_MS * effectiveSpeed).toLong()
+                        val sourceDurationMs = minOf(totalDurationMs, maxSourceDurationMs).coerceAtLeast(300L)
+                        val effectiveOutputDurationMs = (sourceDurationMs / effectiveSpeed).toLong().coerceIn(300L, MAX_WHATSAPP_DURATION_MS)
 
                         val targetFps = when {
-                            effectiveDurationMs <= 2500L -> 15.0
-                            effectiveDurationMs <= 4500L -> 13.5
-                            effectiveDurationMs <= 6500L -> 11.5
+                            effectiveOutputDurationMs <= 2500L -> 15.0
+                            effectiveOutputDurationMs <= 4500L -> 13.5
+                            effectiveOutputDurationMs <= 6500L -> 11.5
                             else -> 8.5
                         }
-                        val idealFrameCount = ((effectiveDurationMs * targetFps) / 1000.0).toInt()
+                        val idealFrameCount = ((effectiveOutputDurationMs * targetFps) / 1000.0).toInt()
                         val frameCount = idealFrameCount.coerceIn(16, MAX_STICKER_FRAMES)
-                        val frameDurationMs = (effectiveDurationMs / frameCount).toInt().coerceAtLeast(30)
+                        val frameDurationMs = (effectiveOutputDurationMs / frameCount).toInt().coerceAtLeast(30)
 
                         val width = movie.width().coerceAtLeast(1)
                         val height = movie.height().coerceAtLeast(1)
-                        val stepMs = effectiveDurationMs.toFloat() / frameCount
+                        val stepMs = sourceDurationMs.toFloat() / frameCount
 
                         for (i in 0 until frameCount) {
                             val timeMs = (i * stepMs).toInt()
@@ -315,7 +329,7 @@ object AnimatedWebpEncoder {
 
         // 2. Si es video (MP4, WebM, etc.), prioridad 1: Decodificacion secuencial nativa por hardware con MediaCodec
         // MediaCodec decodifica correctamente cuadros B y P sin congelarse en keyframes distantes (crucial para videos de TikTok y Twitter)
-        val codecResult = extractFramesViaMediaCodec(context, uri, localFile)
+        val codecResult = extractFramesViaMediaCodec(context, uri, localFile, speedConfig)
         if (codecResult != null && codecResult.frames.isNotEmpty()) {
             DiagnosticLogger.log("WebpEncoder", "extractFramesWithTiming decodifico ${codecResult.frames.size} cuadros via MediaCodec a ${codecResult.frameDurationMs}ms/frame")
             return codecResult
@@ -344,7 +358,10 @@ object AnimatedWebpEncoder {
 
                     val parsedDuration = durationStr?.toLongOrNull() ?: 0L
                     val totalDurationMs = if (parsedDuration > 0L) parsedDuration else MAX_WHATSAPP_DURATION_MS
-                    val effectiveDurationMs = minOf(totalDurationMs, MAX_WHATSAPP_DURATION_MS).coerceAtLeast(500L)
+                    val effectiveSpeed = speedConfig.calculateEffectiveMultiplier(totalDurationMs)
+                    val maxSourceDurationMs = (MAX_WHATSAPP_DURATION_MS * effectiveSpeed).toLong()
+                    val sourceClipDurationMs = minOf(totalDurationMs, maxSourceDurationMs).coerceAtLeast(500L)
+                    val effectiveDurationMs = (sourceClipDurationMs / effectiveSpeed).toLong().coerceIn(300L, MAX_WHATSAPP_DURATION_MS)
 
                     val targetFps = when {
                         effectiveDurationMs <= 2500L -> 15.0
@@ -362,7 +379,7 @@ object AnimatedWebpEncoder {
                         try {
                             val totalVideoFrames = countStr?.toIntOrNull() ?: 0
                             if (totalVideoFrames > 0) {
-                                val clipFramesCount = ((totalVideoFrames.toFloat() * effectiveDurationMs) / totalDurationMs).toInt().coerceAtLeast(1)
+                                val clipFramesCount = ((totalVideoFrames.toFloat() * sourceClipDurationMs) / totalDurationMs).toInt().coerceAtLeast(1)
                                 val desiredFrames = frameCount.coerceAtMost(clipFramesCount)
                                 val step = clipFramesCount.toFloat() / desiredFrames
                                 for (k in 0 until desiredFrames) {
@@ -385,7 +402,7 @@ object AnimatedWebpEncoder {
 
                     // Estrategia B: Si getFrameAtIndex no extrajo fotogramas, extraer por timestamp
                     if (frames.isEmpty()) {
-                        val stepUs = (effectiveDurationMs * 1000L) / frameCount
+                        val stepUs = (sourceClipDurationMs * 1000L) / frameCount
                         DiagnosticLogger.log("WebpEncoder", "Iniciando Estrategia B (timestamp): framesObjetivo=$frameCount, stepUs=$stepUs")
 
                         for (i in 0 until frameCount) {
@@ -521,6 +538,7 @@ object AnimatedWebpEncoder {
     /**
      * Muxea una lista de Bitmaps en un archivo Animated WebP estandar compatible con WhatsApp.
      */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun encodeToAnimatedWebp(
         bitmaps: List<Bitmap>,
         frameDurationMs: Int,
@@ -535,22 +553,26 @@ object AnimatedWebpEncoder {
             Bitmap.CompressFormat.WEBP
         }
 
-        // 1. Comprimir cada bitmap individualmente y extraer sub-chunks
-        val encodedFrames = mutableListOf<ByteArray>()
-        for (bitmap in bitmaps) {
-            val baos = ByteArrayOutputStream()
-            bitmap.compress(format, quality, baos)
-            var singleWebp = baos.toByteArray()
-            var subchunks = extractPayloadSubchunks(singleWebp)
-            if (subchunks.isEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val fallbackBaos = ByteArrayOutputStream()
-                bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 100, fallbackBaos)
-                singleWebp = fallbackBaos.toByteArray()
-                subchunks = extractPayloadSubchunks(singleWebp)
-            }
-            if (subchunks.isNotEmpty()) {
-                encodedFrames.add(subchunks)
-            }
+        // 1. Comprimir cada bitmap en paralelo con corrutinas acotadas al CPU
+        val maxParallelism = Runtime.getRuntime().availableProcessors().coerceIn(2, 8)
+        val dispatcher = Dispatchers.Default.limitedParallelism(maxParallelism)
+
+        val encodedFrames = runBlocking(dispatcher) {
+            bitmaps.map { bitmap ->
+                async {
+                    val baos = ByteArrayOutputStream()
+                    bitmap.compress(format, quality, baos)
+                    var singleWebp = baos.toByteArray()
+                    var subchunks = extractPayloadSubchunks(singleWebp)
+                    if (subchunks.isEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        val fallbackBaos = ByteArrayOutputStream()
+                        bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 100, fallbackBaos)
+                        singleWebp = fallbackBaos.toByteArray()
+                        subchunks = extractPayloadSubchunks(singleWebp)
+                    }
+                    subchunks
+                }
+            }.awaitAll().filter { it.isNotEmpty() }
         }
 
         if (encodedFrames.isEmpty()) return ByteArray(0)
@@ -1068,7 +1090,8 @@ object AnimatedWebpEncoder {
     private fun extractFramesViaMediaCodec(
         context: Context,
         uri: Uri,
-        localFile: File?
+        localFile: File?,
+        speedConfig: VideoSpeedConfig = VideoSpeedConfig()
     ): AnimationFrames? {
         var extractor = MediaExtractor()
         var fis: java.io.FileInputStream? = null
@@ -1180,19 +1203,22 @@ object AnimatedWebpEncoder {
                 durationUs = MAX_WHATSAPP_DURATION_MS * 1000L
             }
 
-            DiagnosticLogger.log("WebpEncoder", "MediaCodec: track encontrado mime=$mime, $width x $height, dur=${durationUs / 1000}ms")
+            val effectiveSpeedMultiplier = speedConfig.calculateEffectiveMultiplier(durationUs / 1000L)
+            DiagnosticLogger.log("WebpEncoder", "MediaCodec: track encontrado mime=$mime, $width x $height, dur=${durationUs / 1000}ms, speedMultiplier=$effectiveSpeedMultiplier")
 
-            // Duracion efectiva del clip para el sticker: hasta 9.6 segundos (limite maximo estricto de WhatsApp)
-            val clipDurationUs = minOf(durationUs, MAX_WHATSAPP_DURATION_MS * 1000L).coerceAtLeast(500_000L)
-            val effectiveDurationMs = clipDurationUs / 1000L
+            // Duracion efectiva del clip para el sticker: hasta 9.6 segundos a la velocidad efectiva
+            val maxSourceUs = (MAX_WHATSAPP_DURATION_MS * 1000L * effectiveSpeedMultiplier).toLong()
+            val clipDurationUs = minOf(durationUs, maxSourceUs).coerceAtLeast(500_000L)
+            val sourceDurationMs = clipDurationUs / 1000L
+            val targetStickerDurationMs = (sourceDurationMs / effectiveSpeedMultiplier).toLong().coerceIn(300L, MAX_WHATSAPP_DURATION_MS)
 
             val targetFps = when {
-                effectiveDurationMs <= 2500L -> 15.0
-                effectiveDurationMs <= 4500L -> 13.5
-                effectiveDurationMs <= 6500L -> 11.5
+                targetStickerDurationMs <= 2500L -> 15.0
+                targetStickerDurationMs <= 4500L -> 13.5
+                targetStickerDurationMs <= 6500L -> 11.5
                 else -> 8.5
             }
-            val idealFrameCount = ((effectiveDurationMs * targetFps) / 1000.0).toInt()
+            val idealFrameCount = ((targetStickerDurationMs * targetFps) / 1000.0).toInt()
             val targetFramesCount = idealFrameCount.coerceIn(16, MAX_STICKER_FRAMES)
             val frameIntervalUs = clipDurationUs / targetFramesCount
 
@@ -1279,13 +1305,14 @@ object AnimatedWebpEncoder {
                 }
             }
 
-            val actualDecodedDurationMs = if (firstPtsUs >= 0L && lastPtsUs > firstPtsUs) {
+            val actualSourceDurationMs = if (firstPtsUs >= 0L && lastPtsUs > firstPtsUs) {
                 ((lastPtsUs - firstPtsUs) / 1000L).coerceAtLeast(300L)
             } else {
-                effectiveDurationMs
+                sourceDurationMs
             }
-            val actualFrameDurationMs = (actualDecodedDurationMs / decodedBitmaps.size.coerceAtLeast(1)).toInt().coerceAtLeast(30)
-            DiagnosticLogger.log("WebpEncoder", "MediaCodec decodifico exitosamente ${decodedBitmaps.size} cuadros uniformes (duracionPorCuadro=${actualFrameDurationMs}ms, duracionTotal=${actualDecodedDurationMs}ms)")
+            val actualDecodedDurationMs = (actualSourceDurationMs / effectiveSpeedMultiplier).toLong().coerceIn(300L, MAX_WHATSAPP_DURATION_MS)
+            val actualFrameDurationMs = (actualDecodedDurationMs / decodedBitmaps.size.coerceAtLeast(1)).toInt().coerceIn(30, 140)
+            DiagnosticLogger.log("WebpEncoder", "MediaCodec decodifico exitosamente ${decodedBitmaps.size} cuadros uniformes (duracionPorCuadro=${actualFrameDurationMs}ms, duracionTotal=${actualDecodedDurationMs}ms, duracionOrigen=${actualSourceDurationMs}ms)")
 
             if (decodedBitmaps.isEmpty()) {
                 return null

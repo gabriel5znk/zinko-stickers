@@ -25,6 +25,7 @@ import com.stickerforge.app.domain.YouTubeMediaResolver
 import com.stickerforge.app.model.CropParameters
 import com.stickerforge.app.model.PackStickerItem
 import com.stickerforge.app.model.StickerPack
+import com.stickerforge.app.model.VideoSpeedConfig
 import com.stickerforge.app.provider.StickerPackStorage
 import com.stickerforge.app.util.ImageUtils
 import com.stickerforge.app.BuildConfig
@@ -272,7 +273,8 @@ class StickerViewModel(
     fun addImagesToActivePack(
         contentResolver: ContentResolver,
         context: Context,
-        uris: List<Uri>
+        uris: List<Uri>,
+        speedConfig: VideoSpeedConfig = VideoSpeedConfig()
     ) {
         if (uris.isEmpty()) return
 
@@ -359,7 +361,8 @@ class StickerViewModel(
                         context = context,
                         sourceUri = uri,
                         cropParameters = defaultCrop,
-                        isAnimated = isAnim
+                        isAnimated = isAnim,
+                        speedConfig = speedConfig
                     )
                     if (processed != null) {
                         val baseFile = if (isAnim) {
@@ -408,6 +411,7 @@ class StickerViewModel(
     fun addUrlMediaToActivePack(
         context: Context,
         url: String,
+        speedConfig: VideoSpeedConfig = VideoSpeedConfig(),
         onSuccess: () -> Unit = {},
         onError: (String) -> Unit = {}
     ) {
@@ -433,7 +437,7 @@ class StickerViewModel(
         viewModelScope.launch {
             try {
                 val mediaResult = withContext(Dispatchers.IO) {
-                    UniversalMediaResolver.resolveAndDownload(context, url)
+                    UniversalMediaResolver.resolveAndDownload(context, url, speedConfig)
                 }
 
                 val willBeAnimated = mediaResult.isVideo && currentPack.isAnimated
@@ -451,7 +455,8 @@ class StickerViewModel(
                         context = context,
                         sourceUri = Uri.fromFile(mediaResult.file),
                         cropParameters = CropParameters(),
-                        isAnimated = willBeAnimated
+                        isAnimated = willBeAnimated,
+                        speedConfig = speedConfig
                     )
                     try { mediaResult.file.delete() } catch (ignored: Exception) {}
                     p
@@ -557,7 +562,7 @@ class StickerViewModel(
         onSuccess: () -> Unit = {},
         onError: (String) -> Unit = {}
     ) {
-        addUrlMediaToActivePack(context, url, onSuccess, onError)
+        addUrlMediaToActivePack(context = context, url = url, onSuccess = onSuccess, onError = onError)
     }
 
     /**
@@ -569,7 +574,7 @@ class StickerViewModel(
         onSuccess: () -> Unit = {},
         onError: (String) -> Unit = {}
     ) {
-        addUrlMediaToActivePack(context, url, onSuccess, onError)
+        addUrlMediaToActivePack(context = context, url = url, onSuccess = onSuccess, onError = onError)
     }
 
     fun clearDiagnosticLog() {
@@ -905,6 +910,7 @@ class StickerViewModel(
         context: Context,
         targetPackId: String,
         url: String,
+        speedConfig: VideoSpeedConfig = VideoSpeedConfig(),
         onSuccess: () -> Unit = {},
         onError: (String) -> Unit = {}
     ) {
@@ -938,7 +944,7 @@ class StickerViewModel(
         viewModelScope.launch {
             try {
                 val mediaResult = withContext(Dispatchers.IO) {
-                    UniversalMediaResolver.resolveAndDownload(context, url)
+                    UniversalMediaResolver.resolveAndDownload(context, url, speedConfig)
                 }
 
                 val willBeAnimated = mediaResult.isVideo && pack.isAnimated
@@ -956,7 +962,8 @@ class StickerViewModel(
                         context = context,
                         sourceUri = Uri.fromFile(mediaResult.file),
                         cropParameters = CropParameters(),
-                        isAnimated = willBeAnimated
+                        isAnimated = willBeAnimated,
+                        speedConfig = speedConfig
                     )
                     try { mediaResult.file.delete() } catch (ignored: Exception) {}
                     p

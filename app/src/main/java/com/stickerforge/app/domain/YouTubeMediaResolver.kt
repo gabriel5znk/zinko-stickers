@@ -20,7 +20,9 @@ data class YouTubeMediaResult(
 
 object YouTubeMediaResolver {
 
-    // Limite maximo de descarga optimizado para videos largos de YouTube (10 MB cubre holgadamente >30-60s a 720p/1080p y es el limite maximo admitido por peticion de buffer en la CDN de Google)
+    // Limite rapido inicial (2.5 MB) para descargas rapidas a 1.0x (cubre holgadamente los 9.6s de WhatsApp en menos de 1 segundo)
+    const val FAST_DOWNLOAD_LIMIT_BYTES = 2500 * 1024L // 2.5 MB
+    // Limite maximo de descarga para videos que requieren mas datos o modos de aceleracion de video completo
     const val MAX_VIDEO_DOWNLOAD_BYTES = 10 * 1024 * 1024L // 10 MB
     private const val CONNECT_TIMEOUT_MS = 15000
     private const val READ_TIMEOUT_MS = 30000
@@ -93,9 +95,13 @@ object YouTubeMediaResolver {
     )
 
     /**
-     * Resuelve y descarga los primeros segundos (optimizados a <= 10 MB) de un video o Short de YouTube.
+     * Resuelve y descarga los primeros segundos (optimizados a <= 2.5 MB o limite personalizado) de un video o Short de YouTube.
      */
-    fun resolveAndDownload(context: Context, inputUrl: String): YouTubeMediaResult {
+    fun resolveAndDownload(
+        context: Context,
+        inputUrl: String,
+        targetMaxBytes: Long = FAST_DOWNLOAD_LIMIT_BYTES
+    ): YouTubeMediaResult {
         val trimmed = inputUrl.trim()
         DiagnosticLogger.log("YouTubeResolver", "resolveAndDownload iniciado para: $trimmed")
 
@@ -145,7 +151,7 @@ object YouTubeMediaResolver {
                 for (candidate in innertubeResponse.candidates) {
                     try {
                         DiagnosticLogger.log("YouTubeResolver", "Intentando descarga directa Innertube (${candidate.label})...")
-                        val file = downloadVideoWithSafetyLimit(context, candidate.url)
+                        val file = downloadVideoWithSafetyLimit(context, candidate.url, targetMaxBytes)
                         if (file.exists() && file.length() > 0) {
                             downloadedFile = file
                             DiagnosticLogger.log("YouTubeResolver", "Innertube iOS resolvio y descargo exitosamente stream directo (${candidate.label})")
@@ -169,7 +175,7 @@ object YouTubeMediaResolver {
                 if (cobaltResult != null && cobaltResult.url.isNotBlank()) {
                     DiagnosticLogger.log("YouTubeResolver", "Cobalt v10 resolvio stream: ${cobaltResult.url}")
                     try {
-                        val file = downloadVideoWithSafetyLimit(context, cobaltResult.url)
+                        val file = downloadVideoWithSafetyLimit(context, cobaltResult.url, targetMaxBytes)
                         if (file.exists() && file.length() > 0) {
                             downloadedFile = file
                             DiagnosticLogger.log("YouTubeResolver", "Cobalt v10 descargo exitosamente stream")
@@ -235,7 +241,7 @@ object YouTubeMediaResolver {
 
                         for (sUrl in candidateUrls) {
                             try {
-                                val file = downloadVideoWithSafetyLimit(context, sUrl)
+                                val file = downloadVideoWithSafetyLimit(context, sUrl, targetMaxBytes)
                                 if (file.exists() && file.length() > 0) {
                                     downloadedFile = file
                                     DiagnosticLogger.log("YouTubeResolver", "Invidious descargo exitosamente URL: $sUrl")
@@ -288,11 +294,15 @@ object YouTubeMediaResolver {
     }
 
     /**
-     * Descarga el video utilizando un limite seguro de bytes (10 MB).
+     * Descarga el video utilizando un limite seguro y rapido de bytes (por defecto 2.5 MB).
      * Evita descargar videos largos enteros (de 20 min o varias horas) cuando solo se requieren los primeros 9.6 segundos.
      * Incorpora reduccion inteligente de rango y fallback ante limitaciones de buffer de la CDN de Google (HTTP 403).
      */
-    private fun downloadVideoWithSafetyLimit(context: Context, downloadUrl: String): File {
+    private fun downloadVideoWithSafetyLimit(
+        context: Context,
+        downloadUrl: String,
+        maxBytes: Long = FAST_DOWNLOAD_LIMIT_BYTES
+    ): File {
         var conn: HttpURLConnection? = null
         var inStream: InputStream? = null
         var outStream: FileOutputStream? = null
@@ -300,7 +310,7 @@ object YouTubeMediaResolver {
         val tempFile = File(context.cacheDir, "youtube_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}.mp4")
 
         try {
-            var activeLimitBytes = MAX_VIDEO_DOWNLOAD_BYTES
+            var activeLimitBytes = maxBytes
             conn = openVideoConnection(downloadUrl, activeLimitBytes)
             var status = conn.responseCode
 
@@ -308,13 +318,11 @@ object YouTubeMediaResolver {
             // reintentar reduciendo el tamaño del buffer progresivamente hasta 800 KB (que para bitrate normal de YouTube
             // contiene >30-50 segundos de video, holgadamente cubriendo el limite de 9.6s de sticker)
             if (status == 403 && downloadUrl.contains("googlevideo.com", ignoreCase = true)) {
-                val stepDowns = listOf(
-                    8 * 1024 * 1024L,      // 8 MB
-                    5 * 1024 * 1024L,      // 5 MB
-                    2 * 1024 * 1024L,      // 2 MB
-                    1024 * 1024L,          // 1 MB
-                    800 * 1024L            // 800 KB
-                )
+                val stepDowns = when {
+                    activeLimitBytes > 5 * 1024 * 1024L -> listOf(5 * 1024 * 1024L, 2500 * 1024L, 1024 * 1024L, 800 * 1024L)
+                    activeLimitBytes > 2 * 1024 * 1024L -> listOf(1500 * 1024L, 1024 * 1024L, 800 * 1024L)
+                    else -> listOf(1024 * 1024L, 800 * 1024L)
+                }
                 for (fallbackBytes in stepDowns) {
                     if (status != 403) break
                     conn?.disconnect()
@@ -328,7 +336,7 @@ object YouTubeMediaResolver {
                 if (status == 403) {
                     conn?.disconnect()
                     DiagnosticLogger.log("YouTubeResolver", "HTTP 403 persistente con Range, reintentando en streaming regular sin Range...")
-                    activeLimitBytes = MAX_VIDEO_DOWNLOAD_BYTES
+                    activeLimitBytes = maxBytes
                     conn = openVideoConnection(downloadUrl, null)
                     status = conn.responseCode
                 }
@@ -338,7 +346,7 @@ object YouTubeMediaResolver {
                 // Si el servidor rechaza el header de rango (ej. Short mas corto que el limite), reconectar en streaming regular
                 conn?.disconnect()
                 DiagnosticLogger.log("YouTubeResolver", "HTTP 416 (rango fuera de limite), reconectando en streaming regular...")
-                activeLimitBytes = MAX_VIDEO_DOWNLOAD_BYTES
+                activeLimitBytes = maxBytes
                 conn = openVideoConnection(downloadUrl, null)
                 status = conn.responseCode
             }

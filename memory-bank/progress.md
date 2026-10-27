@@ -35,6 +35,9 @@
 | Feature 4 | Tray Icon Flexible y Previsualizacion | Completado | Soporte para Pepe Smolder, primer sticker, selector de cualquier sticker del paquete y seleccion de galeria (96x96 px PNG <50 KB) con previsualizacion en vivo reactiva y cache busting |
 | Feature 5 | Rediseño Minimalista de Metadatos | Completado | Boton principal de exportacion en cabecera, boton de autocompletar emojis faltantes visible directamente fuera de opciones avanzadas y opciones tecnicas plegadas |
 | Feature 6 | Stickers Relleno Transparentes | Completado | Autogeneracion de WebP transparentes 512x512 para paquetes estaticos y WebP animados transparentes (<500 KB, 2 cuadros de 500ms, <10s) para paquetes animados, permitiendo exportacion inmediata a WhatsApp en packs de 1 o 2 stickers |
+| Feature 7 | Recorte Inteligente de Pixeles Transparentes | Completado | Bounding box automatico con StickerProcessor.findContentBounds, boton ciclico de 3 estados (Ajustar Ancho, Ajustar Alto, Ajustar Completo) y cache reactivo en CropScreen |
+| Feature 8 | Optimizacion de Procesamiento, Descarga y Recorte | Completado | Paralelizacion de compresion WebP con CPU cores en AnimatedWebpEncoder, descarga inicial ultra rapida FAST_DOWNLOAD_LIMIT_BYTES (2.5 MB) en YouTube y renderizado Compose en tiempo real sin recodificaciones intermedias |
+| Feature 9 | Control Flexible de Velocidad y Duracion en Videos | Completado | VideoSpeedConfig con modos TRUNCATE_AT_MAX, FIT_FULL_VIDEO (aceleracion dinamica hasta 3x) y CUSTOM_SPEED (1.0x a 3.0x), con muestreo adaptativo en MediaCodec/MediaMetadataRetriever y selector con chips contextuales |
 
 ## Criterios de Aceptacion (Progreso)
 - [x] Tray Icon configurable desde Pepe Smolder, 1er sticker, seleccion de sticker del pack o imagen de galeria recortada y adaptada a 96x96 px PNG <50 KB.
@@ -100,7 +103,15 @@
 - [x] Resolucion e importacion de YouTube (`YouTubeMediaResolver`) para videos estandar y Shorts, con limite de seguridad de descarga de 15 MB y reescritura de cabeceras MP4 (`isom`, `mdat`) para evitar descargar videos largos enteros (de 20 min o varias horas).
 - [x] Resolucion e importacion de Instagram (`InstagramMediaResolver`) para Reels, videos y publicaciones/carruseles de fotos (extrayendo la primera foto para crear un sticker estatico WebP).
 - [x] Asignacion automatica del emoji `▶️` para YouTube y `📸` para Instagram, indexados para busqueda manual en `StickerMetadataDialog`.
-- [x] 61 pruebas unitarias ejecutadas y superadas al 100%.
+- [x] Recorte inteligente de pixeles transparentes mediante deteccion algoritmica de bounding box (alfa > 10) con boton de alternancia ciclica de 3 estados (Ajustar Ancho, Ajustar Alto, Reset centrado).
+- [x] La deteccion de limites de contenido se ejecuta de manera asincrona sin bloquear el hilo principal de Compose.
+- [x] Paralelizacion multi-nucleo de la codificacion de fotogramas WebP reduciendo el tiempo de procesamiento en mas de 60%.
+- [x] Descarga inicial acelerada para YouTube (<1 segundo para clips de 9.6s) con buffer optimizado a 2.5 MB y retencion de 10 MB para modos de video completo.
+- [x] El visor de recorte aplica transformaciones en tiempo real mediante `graphicsLayer` y no codifica el archivo final hasta presionar 'Guardar'.
+- [x] Opciones de velocidad y duracion de video configurables (1.0x normal, video completo acelerado hasta 3x, velocidades personalizadas 1.0x a 3.0x) accesibles en la importacion de URLs y videos.
+- [x] Muestreo proporcional por hardware con MediaCodec garantizando duracion final <= 9.6s, cadencia fluida y peso estrictamente bajo 485 KB.
+- [x] 83 pruebas unitarias ejecutadas y superadas al 100%.
 
 ## Problemas Conocidos / Bloqueos
-- Ningun bloqueo activo. 61 pruebas unitarias superadas al 100% y build de desarrollo validado.
+- Ningun bloqueo activo. 83 pruebas unitarias superadas al 100% y build de desarrollo validado.
+

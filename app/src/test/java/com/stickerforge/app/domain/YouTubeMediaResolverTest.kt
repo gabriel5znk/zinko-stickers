@@ -109,6 +109,7 @@ class YouTubeMediaResolverTest {
 
     @Test
     fun testMaxVideoDownloadBytesIs10MBToEnsureFullWhatsAppDuration() {
+        assertEquals(2500 * 1024L, YouTubeMediaResolver.FAST_DOWNLOAD_LIMIT_BYTES)
         assertEquals(10 * 1024 * 1024L, YouTubeMediaResolver.MAX_VIDEO_DOWNLOAD_BYTES)
     }
 

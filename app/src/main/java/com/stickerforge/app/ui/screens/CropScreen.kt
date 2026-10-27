@@ -74,6 +74,21 @@ import com.stickerforge.app.ui.theme.EmeraldPrimary
 import com.stickerforge.app.ui.theme.SurfaceDark
 import com.stickerforge.app.ui.theme.TextPrimary
 import com.stickerforge.app.ui.theme.TextSecondary
+import android.graphics.Rect
+import android.net.Uri
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import com.stickerforge.app.domain.StickerProcessor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+enum class CropAutoFitMode {
+    NONE,
+    FIT_WIDTH,
+    FIT_HEIGHT
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,6 +107,39 @@ fun CropScreen(
     var offsetY by remember { mutableFloatStateOf(stickerItem.cropParams.offsetY) }
     var rotation by remember { mutableFloatStateOf(stickerItem.cropParams.rotationDegrees) }
     var measuredViewportPx by remember { mutableFloatStateOf(512f) }
+
+    var autoFitMode by remember { mutableStateOf(CropAutoFitMode.NONE) }
+    var detectedBounds by remember { mutableStateOf<Rect?>(null) }
+    var sourceDimensions by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+
+    LaunchedEffect(stickerItem.id) {
+        withContext(Dispatchers.IO) {
+            try {
+                val bmp = if (stickerItem.isAnimated) {
+                    val sourceFile = try {
+                        if (stickerItem.sourceUri.scheme == "file" && stickerItem.sourceUri.path != null) {
+                            java.io.File(stickerItem.sourceUri.path!!)
+                        } else null
+                    } catch (e: Exception) { null }
+
+                    if (sourceFile != null && sourceFile.exists()) {
+                        StickerProcessor.loadSampledBitmap(context, Uri.fromFile(sourceFile), 512)
+                    } else {
+                        StickerProcessor.loadSampledBitmap(context, Uri.fromFile(stickerItem.processedSticker.file), 512)
+                    }
+                } else {
+                    StickerProcessor.loadSampledBitmap(context, stickerItem.sourceUri, 512)
+                        ?: StickerProcessor.loadSampledBitmap(context, Uri.fromFile(stickerItem.processedSticker.file), 512)
+                }
+
+                if (bmp != null) {
+                    sourceDimensions = Pair(bmp.width, bmp.height)
+                    detectedBounds = StickerProcessor.findContentBounds(bmp)
+                    bmp.recycle()
+                }
+            } catch (ignored: Exception) {}
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -161,6 +209,7 @@ fun CropScreen(
                                 scale = (scale * zoom).coerceIn(0.4f, 5.0f)
                                 offsetX += pan.x
                                 offsetY += pan.y
+                                autoFitMode = CropAutoFitMode.NONE
                             }
                         },
                     contentAlignment = Alignment.Center
@@ -213,26 +262,82 @@ fun CropScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Boton rapido para ajustar completo con bordes transparentes
+            // Boton ciclico de ajuste inteligente de pixeles transparentes (Feature 7)
             FilledTonalButton(
                 onClick = {
-                    scale = 1f
-                    offsetX = 0f
-                    offsetY = 0f
-                    rotation = 0f
+                    val nextMode = when (autoFitMode) {
+                        CropAutoFitMode.NONE -> CropAutoFitMode.FIT_WIDTH
+                        CropAutoFitMode.FIT_WIDTH -> CropAutoFitMode.FIT_HEIGHT
+                        CropAutoFitMode.FIT_HEIGHT -> CropAutoFitMode.NONE
+                    }
+                    autoFitMode = nextMode
+
+                    when (nextMode) {
+                        CropAutoFitMode.NONE -> {
+                            scale = 1f
+                            offsetX = 0f
+                            offsetY = 0f
+                            rotation = 0f
+                        }
+                        CropAutoFitMode.FIT_WIDTH -> {
+                            val bounds = detectedBounds
+                            val dims = sourceDimensions
+                            if (bounds != null && dims != null && bounds.width() > 0 && dims.first > 0 && dims.second > 0) {
+                                val srcW = dims.first.toFloat()
+                                val srcH = dims.second.toFloat()
+                                val baseScale = minOf(512f / srcW, 512f / srcH)
+                                val newScale = (512f / (bounds.width().toFloat() * baseScale)).coerceIn(0.4f, 5.0f)
+                                val effectiveScale = baseScale * newScale
+                                val scaleRatio = if (measuredViewportPx > 0f) 512f / measuredViewportPx else 1f
+                                val targetTx = -(bounds.exactCenterX() - srcW / 2f) * effectiveScale
+                                val targetTy = -(bounds.exactCenterY() - srcH / 2f) * effectiveScale
+                                scale = newScale
+                                offsetX = targetTx / scaleRatio
+                                offsetY = targetTy / scaleRatio
+                                rotation = 0f
+                            }
+                        }
+                        CropAutoFitMode.FIT_HEIGHT -> {
+                            val bounds = detectedBounds
+                            val dims = sourceDimensions
+                            if (bounds != null && dims != null && bounds.height() > 0 && dims.first > 0 && dims.second > 0) {
+                                val srcW = dims.first.toFloat()
+                                val srcH = dims.second.toFloat()
+                                val baseScale = minOf(512f / srcW, 512f / srcH)
+                                val newScale = (512f / (bounds.height().toFloat() * baseScale)).coerceIn(0.4f, 5.0f)
+                                val effectiveScale = baseScale * newScale
+                                val scaleRatio = if (measuredViewportPx > 0f) 512f / measuredViewportPx else 1f
+                                val targetTx = -(bounds.exactCenterX() - srcW / 2f) * effectiveScale
+                                val targetTy = -(bounds.exactCenterY() - srcH / 2f) * effectiveScale
+                                scale = newScale
+                                offsetX = targetTx / scaleRatio
+                                offsetY = targetTy / scaleRatio
+                                rotation = 0f
+                            }
+                        }
+                    }
                 },
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = if (autoFitMode != CropAutoFitMode.NONE) EmeraldPrimary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant
+                )
             ) {
+                val (icon, buttonText) = when (autoFitMode) {
+                    CropAutoFitMode.NONE -> Pair(Icons.Default.AspectRatio, "Ajustar Completo (Bordes Transparentes)")
+                    CropAutoFitMode.FIT_WIDTH -> Pair(Icons.Default.SwapHoriz, "Ajustar a lo Ancho (Sin margenes laterales)")
+                    CropAutoFitMode.FIT_HEIGHT -> Pair(Icons.Default.SwapVert, "Ajustar a lo Alto (Sin margenes verticales)")
+                }
                 Icon(
-                    imageVector = Icons.Default.AspectRatio,
+                    imageVector = icon,
                     contentDescription = null,
-                    tint = TextPrimary,
+                    tint = if (autoFitMode != CropAutoFitMode.NONE) EmeraldPrimary else TextPrimary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Ajustar Completo (Bordes Transparentes)",
-                    color = TextPrimary,
+                    text = buttonText,
+                    color = if (autoFitMode != CropAutoFitMode.NONE) EmeraldPrimary else TextPrimary,
+                    fontWeight = if (autoFitMode != CropAutoFitMode.NONE) FontWeight.SemiBold else FontWeight.Normal,
                     fontSize = 13.sp
                 )
             }
@@ -275,6 +380,7 @@ fun CropScreen(
                         offsetX = 0f
                         offsetY = 0f
                         rotation = 0f
+                        autoFitMode = CropAutoFitMode.NONE
                     }
                 ) {
                     Icon(

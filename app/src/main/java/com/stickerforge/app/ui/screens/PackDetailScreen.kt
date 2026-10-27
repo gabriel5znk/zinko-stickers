@@ -58,6 +58,11 @@ import com.stickerforge.app.ui.components.StickerMetadataDialog
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.runtime.mutableFloatStateOf
+import com.stickerforge.app.model.VideoDurationMode
+import com.stickerforge.app.model.VideoSpeedConfig
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -139,13 +144,14 @@ fun PackDetailScreen(
     var showUrlImportDialog by remember { mutableStateOf(false) }
     var showAddAnimatedOptionsDialog by remember { mutableStateOf(false) }
     var showAddStaticOptionsDialog by remember { mutableStateOf(false) }
+    var pendingSpeedConfig by remember { mutableStateOf(VideoSpeedConfig()) }
 
     // Multi-image photo picker (permite seleccionar hasta 30 de una sola vez)
     val multiImagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 30)
     ) { uris ->
         if (uris.isNotEmpty()) {
-            viewModel.addImagesToActivePack(context.contentResolver, context, uris)
+            viewModel.addImagesToActivePack(context.contentResolver, context, uris, pendingSpeedConfig)
         }
     }
 
@@ -441,9 +447,9 @@ fun PackDetailScreen(
         UrlMediaImportDialog(
             isAnimatedPack = activePack.isAnimated,
             onDismiss = { showUrlImportDialog = false },
-            onImport = { url ->
+            onImport = { url, speedConfig ->
                 showUrlImportDialog = false
-                viewModel.addUrlMediaToActivePack(context, url)
+                viewModel.addUrlMediaToActivePack(context, url, speedConfig)
             }
         )
     }
@@ -451,7 +457,8 @@ fun PackDetailScreen(
     if (showAddAnimatedOptionsDialog) {
         AddAnimatedMediaOptionsDialog(
             onDismiss = { showAddAnimatedOptionsDialog = false },
-            onPickGallery = {
+            onPickGallery = { config ->
+                pendingSpeedConfig = config
                 multiImagePicker.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                 )
@@ -1182,10 +1189,12 @@ fun EditPackDetailsDialog(
 fun UrlMediaImportDialog(
     isAnimatedPack: Boolean,
     onDismiss: () -> Unit,
-    onImport: (url: String) -> Unit
+    onImport: (url: String, speedConfig: VideoSpeedConfig) -> Unit
 ) {
     val clipboardManager = LocalClipboardManager.current
     var urlText by remember { mutableStateOf("") }
+    var durationMode by remember { mutableStateOf(VideoDurationMode.TRUNCATE_AT_MAX) }
+    var customSpeed by remember { mutableFloatStateOf(1.5f) }
     val detectedPlatform = remember(urlText) {
         UniversalMediaResolver.detectPlatform(urlText.trim())
     }
@@ -1323,13 +1332,101 @@ fun UrlMediaImportDialog(
                         }
                     }
                 }
+
+                if (isAnimatedPack) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Velocidad y duracion del sticker:",
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary,
+                        fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = durationMode == VideoDurationMode.TRUNCATE_AT_MAX,
+                            onClick = { durationMode = VideoDurationMode.TRUNCATE_AT_MAX },
+                            label = { Text("1.0x (Hasta 9.6s)", fontSize = 11.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = EmeraldPrimary.copy(alpha = 0.2f),
+                                selectedLabelColor = EmeraldPrimary
+                            )
+                        )
+                        FilterChip(
+                            selected = durationMode == VideoDurationMode.FIT_FULL_VIDEO,
+                            onClick = { durationMode = VideoDurationMode.FIT_FULL_VIDEO },
+                            label = { Text("Completo (hasta 3x)", fontSize = 11.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = EmeraldPrimary.copy(alpha = 0.2f),
+                                selectedLabelColor = EmeraldPrimary
+                            )
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = durationMode == VideoDurationMode.CUSTOM_SPEED,
+                            onClick = { durationMode = VideoDurationMode.CUSTOM_SPEED },
+                            label = { Text("Velocidad manual", fontSize = 11.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = EmeraldPrimary.copy(alpha = 0.2f),
+                                selectedLabelColor = EmeraldPrimary
+                            )
+                        )
+                    }
+
+                    if (durationMode == VideoDurationMode.CUSTOM_SPEED) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf(1.0f, 1.25f, 1.5f, 2.0f, 3.0f).forEach { speed ->
+                                FilterChip(
+                                    selected = customSpeed == speed,
+                                    onClick = { customSpeed = speed },
+                                    label = { Text("${speed}x", fontSize = 11.sp) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = EmeraldPrimary.copy(alpha = 0.25f),
+                                        selectedLabelColor = EmeraldPrimary
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    val speedExplanation = when (durationMode) {
+                        VideoDurationMode.TRUNCATE_AT_MAX -> "Velocidad normal (1.0x). Corta a 9.6s con descarga rapida optimizada."
+                        VideoDurationMode.FIT_FULL_VIDEO -> "Acelera automaticamente el video hasta 3.0x para encajar el video completo en 9.6s."
+                        VideoDurationMode.CUSTOM_SPEED -> "Velocidad fija a ${customSpeed}x. Accion acelerada en el sticker."
+                    }
+                    Text(
+                        text = speedExplanation,
+                        fontSize = 10.sp,
+                        color = TextSecondary,
+                        lineHeight = 13.sp
+                    )
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
                     if (urlText.isNotBlank()) {
-                        onImport(urlText.trim())
+                        val config = VideoSpeedConfig(
+                            mode = durationMode,
+                            speedMultiplier = if (durationMode == VideoDurationMode.CUSTOM_SPEED) customSpeed else 1.0f
+                        )
+                        onImport(urlText.trim(), config)
                     }
                 },
                 enabled = urlText.isNotBlank(),
@@ -1354,11 +1451,13 @@ fun UrlMediaImportDialog(
 @Composable
 fun AddAnimatedMediaOptionsDialog(
     onDismiss: () -> Unit,
-    onPickGallery: () -> Unit,
+    onPickGallery: (VideoSpeedConfig) -> Unit,
     onImportUrl: () -> Unit,
     onImportTwitter: (() -> Unit)? = null,
     onImportTikTok: (() -> Unit)? = null
 ) {
+    var durationMode by remember { mutableStateOf(VideoDurationMode.TRUNCATE_AT_MAX) }
+    var customSpeed by remember { mutableFloatStateOf(1.5f) }
     val handleImportUrl = onImportUrl
 
     AlertDialog(
@@ -1382,8 +1481,12 @@ fun AddAnimatedMediaOptionsDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
+                            val config = VideoSpeedConfig(
+                                mode = durationMode,
+                                speedMultiplier = if (durationMode == VideoDurationMode.CUSTOM_SPEED) customSpeed else 1.0f
+                            )
                             onDismiss()
-                            onPickGallery()
+                            onPickGallery(config)
                         }
                 ) {
                     Row(
@@ -1578,7 +1681,7 @@ fun TwitterImportDialog(
     UrlMediaImportDialog(
         isAnimatedPack = true,
         onDismiss = onDismiss,
-        onImport = onImport
+        onImport = { url, _ -> onImport(url) }
     )
 }
 
@@ -1591,7 +1694,7 @@ fun TikTokImportDialog(
     UrlMediaImportDialog(
         isAnimatedPack = isAnimatedPack,
         onDismiss = onDismiss,
-        onImport = onImport
+        onImport = { url, _ -> onImport(url) }
     )
 }
 

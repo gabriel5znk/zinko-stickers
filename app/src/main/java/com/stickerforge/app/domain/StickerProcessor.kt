@@ -4,13 +4,16 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import androidx.core.content.FileProvider
 import com.stickerforge.app.model.CropParameters
 import com.stickerforge.app.model.ProcessedSticker
+import com.stickerforge.app.model.VideoSpeedConfig
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -34,7 +37,8 @@ object StickerProcessor {
         context: Context,
         sourceUri: Uri,
         cropParameters: CropParameters = CropParameters(),
-        isAnimated: Boolean = false
+        isAnimated: Boolean = false,
+        speedConfig: VideoSpeedConfig = VideoSpeedConfig()
     ): ProcessedSticker? {
         val stickersDir = File(context.filesDir, "stickers").apply {
             if (!exists()) mkdirs()
@@ -48,7 +52,8 @@ object StickerProcessor {
                 context = context,
                 sourceUri = sourceUri,
                 outputFile = outputFile,
-                cropParams = cropParameters
+                cropParams = cropParameters,
+                speedConfig = speedConfig
             )
             DiagnosticLogger.log("StickerProcessor", "processAnimatedMedia termino: success=$success, fileExists=${outputFile.exists()}, length=${outputFile.length()}")
             if (success && outputFile.exists() && outputFile.length() > 0) {
@@ -355,6 +360,83 @@ object StickerProcessor {
             e.printStackTrace()
             null
         }
+    }
+
+    /**
+     * Detecta algoritmicamente el cuadro delimitador (bounding box) de los pixeles no transparentes.
+     * Escanea desde los 4 extremos aplicando un umbral de opacidad (alphaThreshold) para evitar
+     * que margenes residuales o ruido de compresion semi-transparente dejen bordes vacios.
+     */
+    fun findContentBounds(bitmap: Bitmap, alphaThreshold: Int = 10): Rect {
+        val width = bitmap.width
+        val height = bitmap.height
+        if (width <= 0 || height <= 0) return Rect(0, 0, 0, 0)
+
+        var top = 0
+        var bottom = height - 1
+        var left = 0
+        var right = width - 1
+
+        val rowPixels = IntArray(width)
+
+        // Escaneo de arriba hacia abajo
+        topLoop@ for (y in 0 until height) {
+            bitmap.getPixels(rowPixels, 0, width, 0, y, width, 1)
+            for (pixel in rowPixels) {
+                if (Color.alpha(pixel) > alphaThreshold) {
+                    top = y
+                    break@topLoop
+                }
+            }
+        }
+
+        // Si la imagen entera es transparente
+        if (top == height - 1) {
+            bitmap.getPixels(rowPixels, 0, width, 0, top, width, 1)
+            val hasOpaque = rowPixels.any { Color.alpha(it) > alphaThreshold }
+            if (!hasOpaque) {
+                return Rect(0, 0, width, height)
+            }
+        }
+
+        // Escaneo de abajo hacia arriba
+        bottomLoop@ for (y in height - 1 downTo top) {
+            bitmap.getPixels(rowPixels, 0, width, 0, y, width, 1)
+            for (pixel in rowPixels) {
+                if (Color.alpha(pixel) > alphaThreshold) {
+                    bottom = y
+                    break@bottomLoop
+                }
+            }
+        }
+
+        // Escaneo de columnas en el rango vertical del contenido
+        val scanHeight = bottom - top + 1
+        val colPixels = IntArray(scanHeight)
+
+        // Escaneo de izquierda a derecha
+        leftLoop@ for (x in 0 until width) {
+            bitmap.getPixels(colPixels, 0, 1, x, top, 1, scanHeight)
+            for (pixel in colPixels) {
+                if (Color.alpha(pixel) > alphaThreshold) {
+                    left = x
+                    break@leftLoop
+                }
+            }
+        }
+
+        // Escaneo de derecha a izquierda
+        rightLoop@ for (x in width - 1 downTo left) {
+            bitmap.getPixels(colPixels, 0, 1, x, top, 1, scanHeight)
+            for (pixel in colPixels) {
+                if (Color.alpha(pixel) > alphaThreshold) {
+                    right = x
+                    break@rightLoop
+                }
+            }
+        }
+
+        return Rect(left, top, (right + 1).coerceAtMost(width), (bottom + 1).coerceAtMost(height))
     }
 
     /**
