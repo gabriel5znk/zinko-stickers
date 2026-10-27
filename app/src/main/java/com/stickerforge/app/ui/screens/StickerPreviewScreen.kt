@@ -178,7 +178,7 @@ fun StickerPreviewScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Boton para continuar hacia Fase 3 (Metadatos)
+            // Boton para continuar hacia Metadatos
             Button(
                 onClick = onProceedToPhase3,
                 colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
@@ -194,7 +194,7 @@ fun StickerPreviewScreen(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Continuar a Metadatos (Fase 3)",
+                    text = "Continuar a Metadatos",
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     color = SurfaceDark

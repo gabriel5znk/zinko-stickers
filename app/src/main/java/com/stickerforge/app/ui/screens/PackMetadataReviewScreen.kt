@@ -493,7 +493,7 @@ fun PackMetadataReviewScreen(
                 }
             }
 
-            // Tarjeta 5: Exportacion oficial a WhatsApp (Fase 4)
+            // Tarjeta 5: Exportacion oficial a WhatsApp
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),

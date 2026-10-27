@@ -16,7 +16,7 @@
     <string name="pack_count_format">%1$d / 30 stickers</string>
     <string name="pack_min_warning">WhatsApp requiere al menos 3 stickers por paquete para poder exportar.</string>
     <string name="pack_valid_ready">Paquete valido para exportar a WhatsApp</string>
-    <string name="action_next_phase">Revisar y Exportar a WhatsApp (Fase 4)</string>
+    <string name="action_next_phase">Revisar y Exportar a WhatsApp</string>
     <string name="error_mixed_animated">No se pueden mezclar stickers animados y estaticos en el mismo paquete de WhatsApp.</string>
     <string name="error_pack_limit_exceeded">Un paquete de WhatsApp solo puede contener un maximo de 30 stickers.</string>
 
@@ -48,4 +48,14 @@
     <string name="pack_publisher_hint">Nombre o alias del autor</string>
     <string name="edit_pack_details_title">Editar Detalles del Paquete</string>
     <string name="btn_save">Guardar</string>
+
+    <!-- Mover Stickers y Compartir desde otras apps -->
+    <string name="action_move_sticker">Mover a otro paquete</string>
+    <string name="dialog_move_sticker_title">Mover Sticker</string>
+    <string name="dialog_move_sticker_desc">Selecciona el paquete de destino para este sticker:</string>
+    <string name="error_destination_pack_full">El paquete destino ya tiene el maximo permitido de 30 stickers.</string>
+    <string name="error_destination_pack_incompatible">El paquete destino no es compatible con el formato de este sticker (estatico vs animado).</string>
+    <string name="msg_sticker_moved_success">Sticker movido correctamente a \"%1$s\".</string>
+    <string name="share_import_title">Importar a Zinko Stickers</string>
+    <string name="share_import_subtitle">Elige el paquete donde deseas anadir este sticker:</string>
 </resources>

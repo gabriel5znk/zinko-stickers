@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AddPhotoAlternate
@@ -129,6 +130,7 @@ fun PackDetailScreen(
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     val activePack = uiState.activePack
 
@@ -249,7 +251,7 @@ fun PackDetailScreen(
                     IconButton(onClick = onProceedToPhase3) {
                         Icon(
                             imageVector = Icons.Default.Tune,
-                            contentDescription = "Metadatos y Tray Icon (Fase 3)",
+                            contentDescription = "Metadatos y Tray Icon",
                             tint = EmeraldLight
                         )
                     }
@@ -336,6 +338,9 @@ fun PackDetailScreen(
                     onEditMetadata = { sticker ->
                         viewModel.startEditingMetadata(sticker)
                     },
+                    onMoveSticker = { sticker ->
+                        viewModel.startMovingSticker(sticker)
+                    },
                     onDeleteSticker = { stickerId ->
                         viewModel.removeStickerFromActivePack(stickerId)
                     },
@@ -346,13 +351,59 @@ fun PackDetailScreen(
         }
     }
 
-    // Dialogo de edicion de metadatos y emojis del sticker (Fase 3)
+    // Dialogo de edicion de metadatos y emojis del sticker
     uiState.editingMetadataSticker?.let { sticker ->
         StickerMetadataDialog(
             stickerItem = sticker,
             onDismiss = { viewModel.dismissEditingMetadata() },
             onSave = { name, emojis, accessibilityText ->
                 viewModel.updateStickerMetadata(sticker.id, name, emojis, accessibilityText)
+            }
+        )
+    }
+
+    // Dialogo de mover sticker a otro paquete
+    uiState.movingSticker?.let { sticker ->
+        MoveStickerDialog(
+            sticker = sticker,
+            sourcePack = activePack,
+            availablePacks = uiState.packs,
+            onDismiss = { viewModel.dismissMovingSticker() },
+            onSelectDestinationPack = { destinationPack ->
+                viewModel.moveStickerToPack(
+                    sticker = sticker,
+                    fromPackId = activePack.id,
+                    toPackId = destinationPack.id,
+                    onSuccess = { destName ->
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(
+                                context.getString(R.string.msg_sticker_moved_success, destName)
+                            )
+                        }
+                    },
+                    onError = { errorMsg ->
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(errorMsg)
+                        }
+                    }
+                )
+            },
+            onCreateNewPack = { name, isAnimated ->
+                viewModel.createNewPack(name = name, isAnimated = isAnimated)
+                // El nuevo paquete creado pasa a ser el activo, ahora movemos el sticker allí
+                val newlyCreatedPack = viewModel.uiState.value.activePack
+                viewModel.moveStickerToPack(
+                    sticker = sticker,
+                    fromPackId = activePack.id,
+                    toPackId = newlyCreatedPack.id,
+                    onSuccess = { destName ->
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(
+                                context.getString(R.string.msg_sticker_moved_success, destName)
+                            )
+                        }
+                    }
+                )
             }
         )
     }
@@ -498,6 +549,7 @@ fun PackStickersGrid(
     pack: StickerPack,
     onEditSticker: (PackStickerItem) -> Unit,
     onEditMetadata: (PackStickerItem) -> Unit,
+    onMoveSticker: (PackStickerItem) -> Unit,
     onDeleteSticker: (String) -> Unit,
     onAddMore: () -> Unit,
     onProceedToPhase3: () -> Unit
@@ -520,6 +572,7 @@ fun PackStickersGrid(
                 stickerItem = stickerItem,
                 onEditCrop = { onEditSticker(stickerItem) },
                 onEditMetadata = { onEditMetadata(stickerItem) },
+                onMove = { onMoveSticker(stickerItem) },
                 onDelete = { onDeleteSticker(stickerItem.id) }
             )
         }
@@ -603,7 +656,7 @@ fun PackHeaderStatus(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Ver Metadatos y Tray Icon (Fase 3)",
+                        text = "Ver Metadatos y Tray Icon",
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -654,6 +707,7 @@ fun StickerGridCard(
     stickerItem: PackStickerItem,
     onEditCrop: () -> Unit,
     onEditMetadata: () -> Unit,
+    onMove: () -> Unit,
     onDelete: () -> Unit
 ) {
     val context = LocalContext.current
@@ -741,48 +795,60 @@ fun StickerGridCard(
                 }
             }
 
-            // Barra de acciones: Recortar, Metadatos/Emojis y Eliminar
+            // Barra de acciones: Recortar, Metadatos/Emojis, Mover y Eliminar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(CardDark)
-                    .padding(horizontal = 2.dp, vertical = 2.dp),
+                    .padding(horizontal = 1.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
                     onClick = onEditCrop,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(26.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Crop,
                         contentDescription = "Editar recorte",
                         tint = AccentTeal,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(14.dp)
                     )
                 }
 
                 IconButton(
                     onClick = onEditMetadata,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(26.dp)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Label,
                         contentDescription = "Editar emojis y palabras clave",
                         tint = EmeraldLight,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+
+                IconButton(
+                    onClick = onMove,
+                    modifier = Modifier.size(26.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.DriveFileMove,
+                        contentDescription = stringResource(R.string.action_move_sticker),
+                        tint = Color(0xFF64B5F6),
+                        modifier = Modifier.size(14.dp)
                     )
                 }
 
                 IconButton(
                     onClick = onDelete,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(26.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Delete,
                         contentDescription = "Eliminar",
                         tint = Color(0xFFEA4335),
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(14.dp)
                     )
                 }
             }
@@ -946,7 +1012,7 @@ fun EmptyPackView(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Ver Metadatos y Tray Icon (Fase 3)",
+                text = "Ver Metadatos y Tray Icon",
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -1454,4 +1520,251 @@ fun TikTokImportDialog(
         onImport = onImport
     )
 }
+
+@Composable
+fun MoveStickerDialog(
+    sticker: PackStickerItem,
+    sourcePack: StickerPack,
+    availablePacks: List<StickerPack>,
+    onDismiss: () -> Unit,
+    onSelectDestinationPack: (StickerPack) -> Unit,
+    onCreateNewPack: (name: String, isAnimated: Boolean) -> Unit
+) {
+    var showCreateNewDialog by remember { mutableStateOf(false) }
+    var newPackName by remember { mutableStateOf("") }
+
+    if (showCreateNewDialog) {
+        AlertDialog(
+            onDismissRequest = { showCreateNewDialog = false },
+            title = {
+                Text(
+                    text = "Crear Nuevo Paquete",
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        text = "El nuevo paquete tendra el tipo " + if (sticker.isAnimated) "Animado" else "Estatico" + " para alojar este sticker.",
+                        fontSize = 13.sp,
+                        color = TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = newPackName,
+                        onValueChange = { newPackName = it },
+                        label = { Text("Nombre del paquete") },
+                        placeholder = { Text("Ej: Mis Favoritos") },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = EmeraldPrimary,
+                            unfocusedBorderColor = Color(0xFF2A3942),
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val nameToUse = newPackName.trim().ifEmpty { "Nuevo Pack" }
+                        showCreateNewDialog = false
+                        onCreateNewPack(nameToUse, sticker.isAnimated)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
+                ) {
+                    Text("Crear y Mover", color = SurfaceDark, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreateNewDialog = false }) {
+                    Text("Cancelar", color = TextSecondary)
+                }
+            },
+            containerColor = SurfaceDark
+        )
+        return
+    }
+
+    val eligiblePacks = availablePacks.filter { pack ->
+        pack.id != sourcePack.id && pack.isAnimated == sticker.isAnimated
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.DriveFileMove,
+                    contentDescription = null,
+                    tint = Color(0xFF64B5F6),
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.dialog_move_sticker_title),
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                    fontSize = 18.sp
+                )
+            }
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.dialog_move_sticker_desc),
+                    fontSize = 13.sp,
+                    color = TextSecondary
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Previsualizacion compacta del sticker a mover
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(CardDark, shape = RoundedCornerShape(8.dp))
+                        .padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .background(SurfaceDark, shape = RoundedCornerShape(6.dp))
+                            .border(1.dp, Color(0x33FFFFFF), shape = RoundedCornerShape(6.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        TransparencyGrid()
+                        AsyncImage(
+                            model = sticker.processedSticker.file,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = sticker.name.ifBlank { "Sticker" },
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "Tipo: ${if (sticker.isAnimated) "Animado" else "Estatico"} • ${sticker.processedSticker.formattedSize}",
+                            fontSize = 11.sp,
+                            color = if (sticker.isAnimated) AnimatedPurple else AccentTeal
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                if (eligiblePacks.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No tienes otros paquetes compatibles (" + (if (sticker.isAnimated) "Animados" else "Estaticos") + "). Puedes crear uno nuevo a continuacion.",
+                            fontSize = 12.sp,
+                            color = TextSecondary,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 240.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        eligiblePacks.forEach { targetPack ->
+                            val isFull = targetPack.stickers.size >= 30
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .clickable(enabled = !isFull) {
+                                        onSelectDestinationPack(targetPack)
+                                    },
+                                shape = RoundedCornerShape(8.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (isFull) CardDark.copy(alpha = 0.5f) else CardDark
+                                ),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isFull) Color.Transparent else Color(0xFF2A3942)
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = targetPack.name,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = if (isFull) TextSecondary else TextPrimary
+                                        )
+                                        Text(
+                                            text = "${targetPack.count} / 30 stickers" + if (isFull) " (Lleno)" else "",
+                                            fontSize = 11.sp,
+                                            color = if (isFull) WarningAmber else EmeraldLight
+                                        )
+                                    }
+                                    if (!isFull) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.Send,
+                                            contentDescription = null,
+                                            tint = EmeraldPrimary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Boton para crear un nuevo paquete y mover alli
+                OutlinedButton(
+                    onClick = { showCreateNewDialog = true },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = EmeraldLight),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AddPhotoAlternate,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "+ Crear Nuevo Paquete Destino",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = "Cancelar", color = TextSecondary)
+            }
+        },
+        containerColor = SurfaceDark
+    )
+}
+
 

@@ -64,6 +64,7 @@ data class StickerUiState(
     val selectedFilter: PackFilter = PackFilter.ALL,
     val editingSticker: PackStickerItem? = null,
     val editingMetadataSticker: PackStickerItem? = null,
+    val movingSticker: PackStickerItem? = null,
     val previewingSticker: PackStickerItem? = null,
     val generatedContentsJson: String? = null,
     val savedContentsJsonFile: java.io.File? = null,
@@ -695,6 +696,344 @@ class StickerViewModel(
             state.copy(packs = updatedPacks)
         }
         persistCurrentState()
+    }
+
+    fun startMovingSticker(sticker: PackStickerItem) {
+        _uiState.update { it.copy(movingSticker = sticker) }
+    }
+
+    fun dismissMovingSticker() {
+        _uiState.update { it.copy(movingSticker = null) }
+    }
+
+    /**
+     * Mueve un sticker desde su paquete actual a un paquete destino,
+     * validando compatibilidad de tipo (estatico/animado) y limites (maximo 30).
+     */
+    fun moveStickerToPack(
+        sticker: PackStickerItem,
+        fromPackId: String,
+        toPackId: String,
+        onSuccess: (destinationPackName: String) -> Unit = {},
+        onError: (String) -> Unit = {}
+    ): Boolean {
+        val state = _uiState.value
+        val fromPack = state.packs.firstOrNull { it.id == fromPackId }
+        val toPack = state.packs.firstOrNull { it.id == toPackId }
+
+        if (fromPack == null || toPack == null) {
+            val err = "Paquete no encontrado."
+            _uiState.update { it.copy(errorMessage = err, movingSticker = null) }
+            onError(err)
+            return false
+        }
+
+        if (fromPack.id == toPack.id) {
+            _uiState.update { it.copy(movingSticker = null) }
+            return true
+        }
+
+        if (toPack.stickers.size >= 30) {
+            val err = "El paquete destino ya tiene el maximo permitido de 30 stickers."
+            _uiState.update { it.copy(errorMessage = err, movingSticker = null) }
+            onError(err)
+            return false
+        }
+
+        if (sticker.isAnimated != toPack.isAnimated) {
+            val err = if (sticker.isAnimated) {
+                "No se puede mover un sticker animado a un paquete estatico."
+            } else {
+                "No se puede mover un sticker estatico a un paquete animado."
+            }
+            _uiState.update { it.copy(errorMessage = err, movingSticker = null) }
+            onError(err)
+            return false
+        }
+
+        _uiState.update { currentState ->
+            val updatedFromPack = fromPack.copy(
+                stickers = fromPack.stickers.filterNot { it.id == sticker.id },
+                imageDataVersion = fromPack.nextImageDataVersion()
+            )
+            val updatedToPack = toPack.copy(
+                stickers = toPack.stickers + sticker,
+                imageDataVersion = toPack.nextImageDataVersion()
+            )
+            val updatedPacks = currentState.packs.map { p ->
+                when (p.id) {
+                    updatedFromPack.id -> updatedFromPack
+                    updatedToPack.id -> updatedToPack
+                    else -> p
+                }
+            }
+            currentState.copy(
+                packs = updatedPacks,
+                movingSticker = null
+            )
+        }
+        persistCurrentState()
+        onSuccess(toPack.name)
+        return true
+    }
+
+    /**
+     * Procesa y anade imagenes directamente a cualquier paquete especificado (por id).
+     */
+    fun addImagesToPack(context: Context, targetPackId: String, uris: List<Uri>) {
+        if (uris.isEmpty()) return
+
+        val state = _uiState.value
+        val pack = state.packs.firstOrNull { it.id == targetPackId } ?: return
+        val availableSlots = (30 - pack.count).coerceAtLeast(0)
+        if (availableSlots <= 0) {
+            _uiState.update {
+                it.copy(errorMessage = "El paquete ya alcanzo el maximo de 30 stickers permitido por WhatsApp.")
+            }
+            return
+        }
+
+        val urisToProcess = uris.take(availableSlots)
+        _uiState.update { it.copy(isProcessing = true, errorMessage = null) }
+
+        viewModelScope.launch {
+            val inspectedItems = withContext(Dispatchers.IO) {
+                urisToProcess.mapNotNull { uri ->
+                    val metadata = ImageUtils.extractMetadata(context.contentResolver, uri)
+                    if (metadata != null) Pair(uri, metadata.isAnimated) else null
+                }
+            }
+
+            val hasAnimated = inspectedItems.any { it.second }
+            val hasStatic = inspectedItems.any { !it.second }
+
+            if (!pack.isAnimated && hasAnimated) {
+                _uiState.update {
+                    it.copy(
+                        isProcessing = false,
+                        errorMessage = "Este paquete es de tipo estatico. No se permiten stickers animados."
+                    )
+                }
+                return@launch
+            }
+            if (pack.isAnimated && hasStatic) {
+                _uiState.update {
+                    it.copy(
+                        isProcessing = false,
+                        errorMessage = "Este paquete es de tipo animado. Solo se permiten stickers animados."
+                    )
+                }
+                return@launch
+            }
+
+            val processedItems = mutableListOf<PackStickerItem>()
+            withContext(Dispatchers.IO) {
+                for (item in inspectedItems) {
+                    val uri = item.first
+                    val isAnim = item.second
+                    val defaultCrop = CropParameters()
+                    val processed = StickerProcessor.processImage(
+                        context = context,
+                        sourceUri = uri,
+                        cropParameters = defaultCrop,
+                        isAnimated = isAnim
+                    )
+                    if (processed != null) {
+                        val baseFile = if (isAnim) {
+                            val bf = File(context.filesDir, "stickers/base_${processed.file.name}")
+                            try { processed.file.copyTo(bf, overwrite = true) } catch (ignored: Exception) {}
+                            bf
+                        } else null
+
+                        processedItems.add(
+                            PackStickerItem(
+                                sourceUri = if (baseFile != null && baseFile.exists()) Uri.fromFile(baseFile) else uri,
+                                processedSticker = processed,
+                                cropParams = defaultCrop,
+                                isAnimated = isAnim
+                            )
+                        )
+                    }
+                }
+            }
+
+            _uiState.update { currentState ->
+                val currentTarget = currentState.packs.firstOrNull { it.id == targetPackId }
+                if (currentTarget != null) {
+                    val updatedPack = currentTarget.copy(
+                        stickers = currentTarget.stickers + processedItems,
+                        imageDataVersion = currentTarget.nextImageDataVersion()
+                    )
+                    val updatedPacks = currentState.packs.map { p ->
+                        if (p.id == updatedPack.id) updatedPack else p
+                    }
+                    currentState.copy(
+                        isProcessing = false,
+                        packs = updatedPacks,
+                        activePackId = updatedPack.id,
+                        currentScreen = CurrentScreen.PACK_DETAIL
+                    )
+                } else {
+                    currentState.copy(isProcessing = false)
+                }
+            }
+            persistCurrentState()
+        }
+    }
+
+    /**
+     * Descarga y anade un medio de red social o enlace directo a un paquete especifico (por id).
+     */
+    fun addUrlMediaToPack(
+        context: Context,
+        targetPackId: String,
+        url: String,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        val state = _uiState.value
+        val pack = state.packs.firstOrNull { it.id == targetPackId }
+        if (pack == null) {
+            val msg = "Paquete no encontrado."
+            _uiState.update { it.copy(errorMessage = msg) }
+            onError(msg)
+            return
+        }
+
+        val availableSlots = (30 - pack.count).coerceAtLeast(0)
+        if (availableSlots <= 0) {
+            val msg = "El paquete ya alcanzo el maximo de 30 stickers permitido por WhatsApp."
+            _uiState.update { it.copy(errorMessage = msg) }
+            onError(msg)
+            return
+        }
+
+        DiagnosticLogger.clear()
+        val detectedPlatform = UniversalMediaResolver.detectPlatform(url)
+        _uiState.update {
+            it.copy(
+                isProcessing = true,
+                processingProgress = "Descargando medio de ${detectedPlatform.displayName}...",
+                lastDiagnosticLog = null
+            )
+        }
+
+        viewModelScope.launch {
+            try {
+                val mediaResult = withContext(Dispatchers.IO) {
+                    UniversalMediaResolver.resolveAndDownload(context, url)
+                }
+
+                val willBeAnimated = mediaResult.isVideo && pack.isAnimated
+                _uiState.update {
+                    it.copy(
+                        processingProgress = if (willBeAnimated)
+                            "Convirtiendo a sticker animado WebP..."
+                        else
+                            "Convirtiendo a sticker estatico WebP..."
+                    )
+                }
+
+                val processed = withContext(Dispatchers.IO) {
+                    val p = StickerProcessor.processImage(
+                        context = context,
+                        sourceUri = Uri.fromFile(mediaResult.file),
+                        cropParameters = CropParameters(),
+                        isAnimated = willBeAnimated
+                    )
+                    try { mediaResult.file.delete() } catch (ignored: Exception) {}
+                    p
+                }
+
+                if (processed != null) {
+                    val defaultName = when {
+                        !mediaResult.username.isNullOrBlank() -> "${mediaResult.platform.displayName} @${mediaResult.username}"
+                        !mediaResult.title.isNullOrBlank() -> "${mediaResult.platform.displayName} ${mediaResult.title.take(24)}".trim()
+                        else -> "${mediaResult.platform.displayName} Sticker ${pack.count + 1}"
+                    }
+
+                    val defaultAccessibility = buildString {
+                        append(mediaResult.platform.displayName.lowercase())
+                        append(" ")
+                        append(mediaResult.defaultEmoji)
+                        if (!mediaResult.username.isNullOrBlank()) {
+                            append(" @${mediaResult.username}")
+                        }
+                        if (!mediaResult.title.isNullOrBlank()) {
+                            append(" ${mediaResult.title.take(60)}")
+                        }
+                    }.trim().take(125)
+
+                    val baseFile = if (willBeAnimated) {
+                        val bf = File(context.filesDir, "stickers/base_${processed.file.name}")
+                        try { processed.file.copyTo(bf, overwrite = true) } catch (ignored: Exception) {}
+                        bf
+                    } else null
+
+                    val newItem = PackStickerItem(
+                        sourceUri = if (baseFile != null && baseFile.exists()) Uri.fromFile(baseFile) else processed.uri,
+                        processedSticker = processed,
+                        isAnimated = willBeAnimated,
+                        name = defaultName,
+                        emojis = listOf(mediaResult.defaultEmoji),
+                        accessibilityText = defaultAccessibility
+                    )
+
+                    _uiState.update { currentState ->
+                        val currentTarget = currentState.packs.firstOrNull { it.id == targetPackId }
+                        if (currentTarget != null) {
+                            val updatedPack = currentTarget.copy(
+                                stickers = currentTarget.stickers + newItem,
+                                imageDataVersion = currentTarget.nextImageDataVersion()
+                            )
+                            val updatedPacks = currentState.packs.map { p ->
+                                if (p.id == updatedPack.id) updatedPack else p
+                            }
+                            currentState.copy(
+                                isProcessing = false,
+                                processingProgress = "",
+                                packs = updatedPacks,
+                                activePackId = updatedPack.id,
+                                currentScreen = CurrentScreen.PACK_DETAIL,
+                                lastDiagnosticLog = null
+                            )
+                        } else {
+                            currentState.copy(
+                                isProcessing = false,
+                                processingProgress = "",
+                                lastDiagnosticLog = null
+                            )
+                        }
+                    }
+                    persistCurrentState()
+                    onSuccess()
+                } else {
+                    val diagLog = DiagnosticLogger.getLog()
+                    val msg = "No se pudo procesar el video de ${mediaResult.platform.displayName}."
+                    _uiState.update {
+                        it.copy(
+                            isProcessing = false,
+                            processingProgress = "",
+                            errorMessage = msg,
+                            lastDiagnosticLog = diagLog
+                        )
+                    }
+                    onError(msg)
+                }
+            } catch (e: Exception) {
+                val diagLog = DiagnosticLogger.getLog()
+                val errorMsg = e.message ?: "Error al descargar e importar medio."
+                _uiState.update {
+                    it.copy(
+                        isProcessing = false,
+                        processingProgress = "",
+                        errorMessage = errorMsg,
+                        lastDiagnosticLog = diagLog
+                    )
+                }
+                onError(errorMsg)
+            }
+        }
     }
 
     fun selectStickerForPreview(sticker: PackStickerItem?) {

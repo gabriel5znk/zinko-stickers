@@ -29,8 +29,16 @@
 | Extra | Correccion de Superposicion FAB (+ Crear Paquete) | Completado | Ajuste de contentPadding en LazyVerticalGrid con bottom = 96.dp en PackListScreen y PackDetailScreen, eliminando superposicion sobre las ultimas tarjetas |
 | Extra | Recorte y Rotacion No Destructiva para Stickers Animados | Completado | Decodificador nativo de WebP Animado en AnimatedWebpEncoder con preservacion de baseFile, permitiendo recortar y rotar stickers animados preservando 100% el movimiento |
 | Extra | Descarga Resiliente de YouTube (Paso Progresivo y Multietapa) | Completado | Escalado progresivo de cabecera Range (10 MB -> 8 MB -> 5 MB -> 2 MB -> 1 MB -> 800 KB -> streaming regular) y bucle de reintento/fallback (Innertube candidatos -> Cobalt v10 -> Invidious), erradicando el error HTTP 403 en videos largos de YouTube |
+| Feature 1 | Mover Stickers entre Paquetes | Completado | Boton en tarjeta, dialogo de seleccion de destino compatible (estatico/animado), creacion rapida de paquete destino y versionado incremental |
+| Feature 2 | Integracion con Menu Compartir de Android | Completado | Intent-filters para ACTION_SEND y ACTION_SEND_MULTIPLE (texto/enlaces, imagenes, videos) y dialogo selector ShareTargetPackDialog |
+| Feature 3 | Limpieza de Nomenclatura de Fases | Completado | Erradicadas todas las menciones a fases en UI, strings.xml y pantallas Compose |
 
 ## Criterios de Aceptacion (Progreso)
+- [x] Mover stickers entre paquetes valida compatibilidad estatico vs animado y limite de 30 items.
+- [x] Opcion de crear un nuevo paquete directamente desde el dialogo de mover sticker.
+- [x] La aplicacion aparece en la hoja de compartir nativa de Android al enviar imagenes, videos o enlaces de redes sociales.
+- [x] Dialogo para seleccionar paquete receptor al compartir medios desde aplicaciones externas.
+- [x] Eliminada cualquier mencion a 'Fase 3', 'Fase 4', etc. en textos y descripciones de usuario.
 - [x] Al importar videos largos o con tasas de bits variables de YouTube, el descargador adapta el buffer progresivamente hasta 800 KB evitando HTTP 403 de la CDN de Google.
 - [x] Si un stream de Innertube falla al descargar, se prueban los demas candidatos MP4 y se activa el fallback a Cobalt v10 e Invidious en bucle sin abortar prematuramente.
 - [x] Al recortar o rotar un sticker animado, el resultado final conserva el 100% de su animacion y movimiento.

@@ -53,3 +53,5 @@ google-services.json
 # OS generated files
 .DS_Store
 Thumbs.db
+
+new-features.md

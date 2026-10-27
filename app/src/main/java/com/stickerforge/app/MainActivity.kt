@@ -22,13 +22,24 @@ import com.stickerforge.app.ui.theme.StickerForgeTheme
 import com.stickerforge.app.ui.viewmodel.CurrentScreen
 import com.stickerforge.app.ui.viewmodel.StickerViewModel
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.stickerforge.app.ui.components.ShareTargetPackDialog
+import com.stickerforge.app.ui.components.SharedMediaPayload
+
 class MainActivity : ComponentActivity() {
 
     private val stickerViewModel: StickerViewModel by viewModels()
+    private val pendingSharePayload = mutableStateOf<SharedMediaPayload?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         stickerViewModel.initRepository(applicationContext)
+        handleIncomingIntent(intent)
+
         setContent {
             StickerForgeTheme {
                 Surface(
@@ -37,6 +48,46 @@ class MainActivity : ComponentActivity() {
                 ) {
                     val uiState by stickerViewModel.uiState.collectAsStateWithLifecycle()
                     val context = LocalContext.current
+                    var activeSharePayload by remember { pendingSharePayload }
+
+                    // Dialogo cuando se comparte contenido hacia la app desde otra aplicacion
+                    activeSharePayload?.let { payload ->
+                        ShareTargetPackDialog(
+                            payload = payload,
+                            packs = uiState.packs,
+                            onDismiss = { activeSharePayload = null },
+                            onSelectPack = { targetPackId ->
+                                activeSharePayload = null
+                                when (payload) {
+                                    is SharedMediaPayload.TextUrl -> {
+                                        stickerViewModel.addUrlMediaToPack(context, targetPackId, payload.url)
+                                    }
+                                    is SharedMediaPayload.SingleMedia -> {
+                                        stickerViewModel.addImagesToPack(context, targetPackId, listOf(payload.uri))
+                                    }
+                                    is SharedMediaPayload.MultipleImages -> {
+                                        stickerViewModel.addImagesToPack(context, targetPackId, payload.uris)
+                                    }
+                                }
+                            },
+                            onCreatePackAndImport = { name, isAnimated ->
+                                activeSharePayload = null
+                                stickerViewModel.createNewPack(name = name, isAnimated = isAnimated)
+                                val newPack = stickerViewModel.uiState.value.activePack
+                                when (payload) {
+                                    is SharedMediaPayload.TextUrl -> {
+                                        stickerViewModel.addUrlMediaToPack(context, newPack.id, payload.url)
+                                    }
+                                    is SharedMediaPayload.SingleMedia -> {
+                                        stickerViewModel.addImagesToPack(context, newPack.id, listOf(payload.uri))
+                                    }
+                                    is SharedMediaPayload.MultipleImages -> {
+                                        stickerViewModel.addImagesToPack(context, newPack.id, payload.uris)
+                                    }
+                                }
+                            }
+                        )
+                    }
 
                     BackHandler(enabled = uiState.currentScreen != CurrentScreen.PACKS_LIST) {
                         when (uiState.currentScreen) {
@@ -100,5 +151,59 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.action
+        val type = intent.type ?: ""
+
+        when (action) {
+            Intent.ACTION_SEND -> {
+                if ("text/plain" == type) {
+                    val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
+                    if (!sharedText.isNullOrBlank()) {
+                        val extractedUrl = extractUrlFromText(sharedText)
+                        pendingSharePayload.value = SharedMediaPayload.TextUrl(extractedUrl ?: sharedText.trim())
+                    }
+                } else if (type.startsWith("image/") || type.startsWith("video/")) {
+                    val streamUri = if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                    }
+                    if (streamUri != null) {
+                        val isVideo = type.startsWith("video/")
+                        pendingSharePayload.value = SharedMediaPayload.SingleMedia(streamUri, isVideo)
+                    }
+                }
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                if (type.startsWith("image/")) {
+                    val streamUris = if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
+                    }
+                    if (!streamUris.isNullOrEmpty()) {
+                        pendingSharePayload.value = SharedMediaPayload.MultipleImages(streamUris.filterNotNull())
+                    }
+                }
+            }
+        }
+    }
+
+    private fun extractUrlFromText(text: String): String? {
+        val pattern = Regex("""https?://[^\s]+""")
+        val match = pattern.find(text)
+        return match?.value
     }
 }

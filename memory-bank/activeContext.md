@@ -1,5 +1,21 @@
 # Active Context: Zinko Stickers
 
+- Implementacion de Features 1, 2 y 3 (Mover stickers, Integracion con Compartir de Android, y Limpieza de Fases):
+  - Feature 1: Mover y Reorganizar Stickers entre Paquetes (`StickerViewModel.moveStickerToPack` y `MoveStickerDialog`):
+    - Agregado boton `DriveFileMove` en cada tarjeta de sticker en `PackDetailScreen`.
+    - Diálogo interactivo `MoveStickerDialog` que filtra unicamente paquetes compatibles (mismo tipo estatico/animado, omitiendo el paquete actual) y valida el tope maximo de 30 stickers.
+    - Soporte integrado para crear un nuevo paquete destino en el acto y transferir el sticker inmediatamente.
+    - Actualizacion y versionado de `imageDataVersion` en ambos paquetes para sincronizacion con WhatsApp.
+    - Suite de pruebas unitarias anadidas en `StickerViewModelTest`.
+  - Feature 2: Integracion con Menu Compartir de Android (`ACTION_SEND` / `ACTION_SEND_MULTIPLE`):
+    - Declarados `<intent-filter>` en `AndroidManifest.xml` para enlaces de texto/redes sociales (`text/plain`), imagenes y videos (`image/*`, `video/*`) e imagenes multiples.
+    - Manejo en `MainActivity.handleIncomingIntent` y `onNewIntent` con extraccion inteligente de URLs de texto y Uris de archivos locales.
+    - Componente interactivo `ShareTargetPackDialog` que permite al usuario elegir a que paquete existente incorporar el medio compartido o crear uno nuevo sobre la marcha.
+    - Nuevos metodos en ViewModel: `addImagesToPack` y `addUrlMediaToPack` para procesar entradas externas dirigidas a un paquete arbitrario.
+  - Feature 3: Limpieza Integral de Menciones a Fases en la Interfaz de Usuario:
+    - Eliminadas todas las menciones tecnicas ("Fase 3", "Fase 4") en `strings.xml` (`action_next_phase`), `StickerPreviewScreen`, `PackDetailScreen` y `PackMetadataReviewScreen`.
+    - Verificacion global sin ocurrencias de "Fase " en toda la interfaz de la aplicacion.
+
 - Lanzamiento de Version 1.2.0 (`versionCode 3`, `versionName 1.2.0`):
   - Actualizado `build.gradle.kts` incrementando `versionCode` a 3 y `versionName` a `"1.2.0"` para sincronizar exactamente con el tag de release `v1.2.0`.
   - El APK compilado en `app/build/outputs/apk/release/app-release.apk` contiene el nuevo `versionName` y `versionCode`.
