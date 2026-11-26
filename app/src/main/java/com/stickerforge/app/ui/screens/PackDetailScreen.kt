@@ -61,10 +61,15 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.runtime.mutableFloatStateOf
+import com.stickerforge.app.model.PackSortOption
 import com.stickerforge.app.model.VideoDurationMode
 import com.stickerforge.app.model.VideoSpeedConfig
+import com.stickerforge.app.model.sortedByOption
+import com.stickerforge.app.ui.components.PackSearchAndSortBar
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -141,6 +146,7 @@ fun PackDetailScreen(
 
     var showRenameDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var stickerIdToDelete by remember { mutableStateOf<String?>(null) }
     var showUrlImportDialog by remember { mutableStateOf(false) }
     var showAddAnimatedOptionsDialog by remember { mutableStateOf(false) }
     var showAddStaticOptionsDialog by remember { mutableStateOf(false) }
@@ -352,13 +358,85 @@ fun PackDetailScreen(
                         viewModel.startMovingSticker(sticker)
                     },
                     onDeleteSticker = { stickerId ->
-                        viewModel.removeStickerFromActivePack(stickerId, context)
+                        if (uiState.skipDeleteStickerConfirm) {
+                            viewModel.removeStickerFromActivePack(stickerId, context)
+                        } else {
+                            stickerIdToDelete = stickerId
+                        }
                     },
                     onAddMore = onAddMediaClick,
                     onProceedToPhase3 = onProceedToPhase3
                 )
             }
         }
+    }
+
+    // Dialogo de confirmacion al eliminar un sticker individual
+    stickerIdToDelete?.let { pendingId ->
+        var dontAskAgain by remember(pendingId) { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { stickerIdToDelete = null },
+            title = {
+                Text(
+                    text = "Eliminar sticker",
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        text = "¿Estas seguro de que deseas eliminar este sticker del paquete?",
+                        color = TextSecondary,
+                        fontSize = 14.sp
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { dontAskAgain = !dontAskAgain }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = dontAskAgain,
+                            onCheckedChange = { dontAskAgain = it },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = EmeraldPrimary,
+                                uncheckedColor = TextSecondary
+                            )
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "No volver a preguntar",
+                            color = TextPrimary,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (dontAskAgain) {
+                            viewModel.setSkipDeleteStickerConfirm(true)
+                        }
+                        viewModel.removeStickerFromActivePack(pendingId, context)
+                        stickerIdToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = ErrorRed)
+                ) {
+                    Text("Eliminar", color = TextPrimary, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { stickerIdToDelete = null }) {
+                    Text("Cancelar", color = TextSecondary)
+                }
+            },
+            containerColor = SurfaceDark
+        )
     }
 
     // Dialogo de edicion de metadatos y emojis del sticker
@@ -378,6 +456,8 @@ fun PackDetailScreen(
             sticker = sticker,
             sourcePack = activePack,
             availablePacks = uiState.packs,
+            sortOption = uiState.packSortOption,
+            onSelectSortOption = { viewModel.setPackSortOption(it) },
             onDismiss = { viewModel.dismissMovingSticker() },
             onSelectDestinationPack = { destinationPack ->
                 viewModel.moveStickerToPack(
@@ -1313,6 +1393,7 @@ fun UrlMediaImportDialog(
                             SocialPlatform.INSTAGRAM -> "Detectado: Instagram (Reel, Video o Foto) con emoji 📸" to "📸"
                             SocialPlatform.TIKTOK -> "Detectado: TikTok (Video o Fotos) con emoji 🎵" to "🎵"
                             SocialPlatform.TWITTER -> "Detectado: Twitter / X con emoji ✖️" to "✖️"
+                            SocialPlatform.FACEBOOK -> "Detectado: Facebook (Video, Reel o Foto) con emoji 👍" to "👍"
                             SocialPlatform.DIRECT_LINK -> "Detectado: Enlace directo a archivo con emoji ✨" to "✨"
                             SocialPlatform.UNKNOWN -> "Formato no especifico de red social (se intentara descarga directa)" to "🔗"
                         }
@@ -1703,12 +1784,15 @@ fun MoveStickerDialog(
     sticker: PackStickerItem,
     sourcePack: StickerPack,
     availablePacks: List<StickerPack>,
+    sortOption: PackSortOption = PackSortOption.CREATED_DESC,
+    onSelectSortOption: (PackSortOption) -> Unit = {},
     onDismiss: () -> Unit,
     onSelectDestinationPack: (StickerPack) -> Unit,
     onCreateNewPack: (name: String, isAnimated: Boolean) -> Unit
 ) {
     var showCreateNewDialog by remember { mutableStateOf(false) }
     var newPackName by remember { mutableStateOf("") }
+    var searchQuery by remember { mutableStateOf("") }
 
     if (showCreateNewDialog) {
         AlertDialog(
@@ -1853,13 +1937,45 @@ fun MoveStickerDialog(
                         )
                     }
                 } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 240.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        eligiblePacks.forEach { targetPack ->
+                    PackSearchAndSortBar(
+                        searchQuery = searchQuery,
+                        onSearchQueryChange = { searchQuery = it },
+                        sortOption = sortOption,
+                        onSelectSortOption = onSelectSortOption
+                    )
+
+                    val displayedPacks = remember(eligiblePacks, searchQuery, sortOption) {
+                        eligiblePacks.filter {
+                            searchQuery.isBlank() || it.name.contains(searchQuery.trim(), ignoreCase = true)
+                        }.sortedByOption(sortOption)
+                    }
+
+                    if (displayedPacks.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No se encontraron paquetes que coincidan con \"${searchQuery.trim()}\".",
+                                fontSize = 12.sp,
+                                color = TextSecondary,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
+                    } else {
+                        val listScrollState = rememberScrollState()
+                        LaunchedEffect(sortOption) {
+                            listScrollState.scrollTo(0)
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 240.dp)
+                                .verticalScroll(listScrollState)
+                        ) {
+                            displayedPacks.forEach { targetPack ->
                             val isFull = targetPack.stickers.size >= 30
                             Card(
                                 modifier = Modifier
@@ -1908,6 +2024,7 @@ fun MoveStickerDialog(
                                 }
                             }
                         }
+                    }
                     }
                 }
 

@@ -16,7 +16,9 @@ data class StickerPack(
     val isExportedToWhatsApp: Boolean = false,
     val imageDataVersion: String = "1",
     val trayImageFile: File? = null,
-    val stickers: List<PackStickerItem> = emptyList()
+    val stickers: List<PackStickerItem> = emptyList(),
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = createdAt
 ) {
     fun nextImageDataVersion(): String {
         val current = imageDataVersion.toIntOrNull() ?: 1

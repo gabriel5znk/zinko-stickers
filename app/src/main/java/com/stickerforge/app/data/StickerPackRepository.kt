@@ -65,6 +65,8 @@ class StickerPackRepository(
                 packObj.put("is_exported_to_whatsapp", pack.isExportedToWhatsApp)
                 packObj.put("image_data_version", pack.imageDataVersion)
                 packObj.put("tray_image_file", pack.trayImageFile?.absolutePath ?: "")
+                packObj.put("created_at", pack.createdAt)
+                packObj.put("updated_at", pack.updatedAt)
 
                 val stickersArray = JSONArray()
                 for (sticker in pack.stickers) {
@@ -157,6 +159,9 @@ class StickerPackRepository(
                 val imageDataVersion = pObj.optString("image_data_version", "1")
                 val trayPath = pObj.optString("tray_image_file", "")
                 val trayFile = if (trayPath.isNotBlank()) File(trayPath).takeIf { it.exists() } else null
+                val fallbackTs = System.currentTimeMillis() - ((packsArray.length() - i) * 1000L)
+                val createdAt = pObj.optLong("created_at", fallbackTs).let { if (it > 0L) it else fallbackTs }
+                val updatedAt = pObj.optLong("updated_at", createdAt).let { if (it > 0L) it else createdAt }
 
                 val stickersArray = pObj.optJSONArray("stickers") ?: JSONArray()
                 val stickersList = mutableListOf<PackStickerItem>()
@@ -238,7 +243,9 @@ class StickerPackRepository(
                         isExportedToWhatsApp = isExported,
                         imageDataVersion = imageDataVersion,
                         trayImageFile = trayFile,
-                        stickers = stickersList
+                        stickers = stickersList,
+                        createdAt = createdAt,
+                        updatedAt = updatedAt
                     )
                 )
             }

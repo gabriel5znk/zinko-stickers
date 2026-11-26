@@ -18,6 +18,7 @@ enum class SocialPlatform(
     INSTAGRAM("Instagram", "📸"),
     TIKTOK("TikTok", "🎵"),
     TWITTER("Twitter / X", "✖️"),
+    FACEBOOK("Facebook", "👍"),
     DIRECT_LINK("Enlace directo", "✨"),
     UNKNOWN("Desconocido", "🔗")
 }
@@ -41,6 +42,7 @@ object UniversalMediaResolver {
             InstagramMediaResolver.isInstagramUrl(trimmed) -> SocialPlatform.INSTAGRAM
             TikTokMediaResolver.isTikTokUrl(trimmed) -> SocialPlatform.TIKTOK
             TwitterMediaResolver.isTweetUrl(trimmed) -> SocialPlatform.TWITTER
+            FacebookMediaResolver.isFacebookUrl(trimmed) -> SocialPlatform.FACEBOOK
             isDirectMediaUrl(trimmed) -> SocialPlatform.DIRECT_LINK
             else -> SocialPlatform.UNKNOWN
         }
@@ -116,6 +118,21 @@ object UniversalMediaResolver {
                 defaultEmoji = SocialPlatform.TIKTOK.defaultEmoji,
                 isVideo = ttResult.isVideo,
                 isPhotoCollection = ttResult.isPhotoCollection
+            )
+        }
+
+        // 4. Facebook
+        if (FacebookMediaResolver.isFacebookUrl(trimmed)) {
+            DiagnosticLogger.log("UniversalResolver", "Plataforma detectada: Facebook")
+            val fbResult = FacebookMediaResolver.resolveAndDownload(context, trimmed)
+            return UniversalMediaResult(
+                file = fbResult.file,
+                platform = SocialPlatform.FACEBOOK,
+                username = fbResult.username,
+                title = fbResult.title,
+                defaultEmoji = SocialPlatform.FACEBOOK.defaultEmoji,
+                isVideo = fbResult.isVideo,
+                isPhotoCollection = fbResult.isPhotoCollection
             )
         }
 

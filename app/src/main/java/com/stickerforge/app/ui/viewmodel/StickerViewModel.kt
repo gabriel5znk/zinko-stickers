@@ -29,9 +29,12 @@ import com.stickerforge.app.model.VideoSpeedConfig
 import com.stickerforge.app.provider.StickerPackStorage
 import com.stickerforge.app.util.ImageUtils
 import com.stickerforge.app.BuildConfig
+import com.stickerforge.app.data.AppPreferences
 import com.stickerforge.app.data.AppUpdatePreferences
 import com.stickerforge.app.domain.AppUpdateInfo
 import com.stickerforge.app.domain.AppUpdateManager
+import com.stickerforge.app.model.PackSortOption
+import com.stickerforge.app.model.sortedByOption
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,10 +62,13 @@ enum class PackFilter {
 
 data class StickerUiState(
     val currentScreen: CurrentScreen = CurrentScreen.PACKS_LIST,
-    val packs: List<StickerPack> = listOf(StickerPack(name = "Pack 1", isAnimated = false)),
+    val packs: List<StickerPack> = emptyList(),
     val activePackId: String = "",
     val searchQuery: String = "",
     val selectedFilter: PackFilter = PackFilter.ALL,
+    val packSortOption: PackSortOption = PackSortOption.CREATED_DESC,
+    val skipDeleteStickerConfirm: Boolean = false,
+    val statusMessage: String? = null,
     val editingSticker: PackStickerItem? = null,
     val editingMetadataSticker: PackStickerItem? = null,
     val movingSticker: PackStickerItem? = null,
@@ -105,7 +111,7 @@ data class StickerUiState(
                 PackFilter.ANIMATED -> list.filter { it.isAnimated }
                 PackFilter.NOT_EXPORTED -> list.filter { !it.isExportedToWhatsApp }
             }
-            return list
+            return list.sortedByOption(packSortOption)
         }
 }
 
@@ -113,13 +119,8 @@ class StickerViewModel(
     private var repository: StickerPackRepository? = null
 ) : ViewModel() {
 
-    private val defaultPack = StickerPack(name = "Pack 1", isAnimated = false)
-    private val _uiState = MutableStateFlow(
-        StickerUiState(
-            packs = listOf(defaultPack),
-            activePackId = defaultPack.id
-        )
-    )
+    private var appPreferences: AppPreferences? = null
+    private val _uiState = MutableStateFlow(StickerUiState())
     val uiState: StateFlow<StickerUiState> = _uiState.asStateFlow()
 
     private var lastPackCreationTime = 0L
@@ -130,10 +131,19 @@ class StickerViewModel(
 
     fun initRepository(context: Context) {
         if (this.repository != null) return
-        val repo = StickerPackRepository(context.applicationContext)
+        val appContext = context.applicationContext
+        val prefs = AppPreferences(appContext)
+        this.appPreferences = prefs
+        _uiState.update {
+            it.copy(
+                packSortOption = prefs.getPackSortOption(),
+                skipDeleteStickerConfirm = prefs.isSkipDeleteStickerConfirm()
+            )
+        }
+        val repo = StickerPackRepository(appContext)
         this.repository = repo
         loadSavedData(repo)
-        checkForAppUpdate(context.applicationContext, isManualCheck = false)
+        checkForAppUpdate(appContext, isManualCheck = false)
     }
 
     fun setRepository(repo: StickerPackRepository) {
@@ -187,6 +197,25 @@ class StickerViewModel(
 
     fun setFilter(filter: PackFilter) {
         _uiState.update { it.copy(selectedFilter = filter) }
+    }
+
+    fun setPackSortOption(option: PackSortOption) {
+        appPreferences?.setPackSortOption(option)
+        _uiState.update { it.copy(packSortOption = option) }
+    }
+
+    fun setSkipDeleteStickerConfirm(skip: Boolean) {
+        appPreferences?.setSkipDeleteStickerConfirm(skip)
+        _uiState.update { it.copy(skipDeleteStickerConfirm = skip) }
+    }
+
+    fun resetDeleteStickerConfirm() {
+        setSkipDeleteStickerConfirm(false)
+        _uiState.update { it.copy(statusMessage = "Confirmacion al eliminar stickers restablecida") }
+    }
+
+    fun dismissStatusMessage() {
+        _uiState.update { it.copy(statusMessage = null) }
     }
 
     /**
@@ -243,6 +272,51 @@ class StickerViewModel(
         persistCurrentState()
     }
 
+    fun deletePacks(packIds: Set<String>) {
+        if (packIds.isEmpty()) return
+        _uiState.update { state ->
+            val updatedPacks = state.packs.filterNot { it.id in packIds }
+            val nextActiveId = if (state.activePackId in packIds) {
+                updatedPacks.firstOrNull()?.id ?: ""
+            } else {
+                state.activePackId
+            }
+            state.copy(
+                packs = updatedPacks,
+                activePackId = nextActiveId,
+                currentScreen = if (updatedPacks.isEmpty() || state.activePackId in packIds) CurrentScreen.PACKS_LIST else state.currentScreen,
+                statusMessage = "${packIds.size} paquete(s) eliminados"
+            )
+        }
+        persistCurrentState()
+    }
+
+    fun batchUpdatePacks(packIds: Set<String>, newName: String?, newPublisher: String?) {
+        if (packIds.isEmpty()) return
+        val trimmedName = newName?.trim()?.takeIf { it.isNotEmpty() }
+        val trimmedPublisher = newPublisher?.trim()?.takeIf { it.isNotEmpty() }
+        if (trimmedName == null && trimmedPublisher == null) return
+
+        val now = System.currentTimeMillis()
+        _uiState.update { state ->
+            val updated = state.packs.map { pack ->
+                if (pack.id in packIds) {
+                    pack.copy(
+                        name = trimmedName ?: pack.name,
+                        publisher = trimmedPublisher ?: pack.publisher,
+                        imageDataVersion = pack.nextImageDataVersion(),
+                        updatedAt = now
+                    )
+                } else pack
+            }
+            state.copy(
+                packs = updated,
+                statusMessage = "${packIds.size} paquete(s) actualizados"
+            )
+        }
+        persistCurrentState()
+    }
+
     fun updatePackDetails(packId: String, newName: String, newPublisher: String) {
         val trimmedName = newName.trim()
         val trimmedPublisher = newPublisher.trim().ifEmpty { "Zinko Stickers" }
@@ -252,7 +326,8 @@ class StickerViewModel(
                     pack.copy(
                         name = trimmedName.ifEmpty { pack.name },
                         publisher = trimmedPublisher,
-                        imageDataVersion = pack.nextImageDataVersion()
+                        imageDataVersion = pack.nextImageDataVersion(),
+                        updatedAt = System.currentTimeMillis()
                     )
                 } else pack
             }
@@ -388,7 +463,8 @@ class StickerViewModel(
                 val updatedRealStickers = currentActive.realStickers + processedItems
                 val interimPack = currentActive.copy(
                     stickers = updatedRealStickers,
-                    imageDataVersion = currentActive.nextImageDataVersion()
+                    imageDataVersion = currentActive.nextImageDataVersion(),
+                    updatedAt = System.currentTimeMillis()
                 )
                 val balancedPack = balancePlaceholders(context, interimPack)
                 val updatedPacks = state.packs.map { p ->
@@ -501,7 +577,8 @@ class StickerViewModel(
                         val updatedRealStickers = currentActive.realStickers + newItem
                         val interimPack = currentActive.copy(
                             stickers = updatedRealStickers,
-                            imageDataVersion = currentActive.nextImageDataVersion()
+                            imageDataVersion = currentActive.nextImageDataVersion(),
+                            updatedAt = System.currentTimeMillis()
                         )
                         val balancedPack = balancePlaceholders(context, interimPack)
                         val updatedPacks = state.packs.map { p ->
@@ -659,7 +736,8 @@ class StickerViewModel(
                     }
                     val updatedPack = activePack.copy(
                         stickers = updatedStickers,
-                        imageDataVersion = activePack.nextImageDataVersion()
+                        imageDataVersion = activePack.nextImageDataVersion(),
+                        updatedAt = System.currentTimeMillis()
                     )
                     val updatedPacks = state.packs.map { p ->
                         if (p.id == updatedPack.id) updatedPack else p
@@ -698,7 +776,8 @@ class StickerViewModel(
             val remainingStickers = activePack.stickers.filterNot { it.id == stickerId }
             val interimPack = activePack.copy(
                 stickers = remainingStickers,
-                imageDataVersion = activePack.nextImageDataVersion()
+                imageDataVersion = activePack.nextImageDataVersion(),
+                updatedAt = System.currentTimeMillis()
             )
             val balancedPack = if (context != null) {
                 balancePlaceholders(context, interimPack)
@@ -769,13 +848,16 @@ class StickerViewModel(
         }
 
         _uiState.update { currentState ->
+            val now = System.currentTimeMillis()
             val updatedFromPack = fromPack.copy(
                 stickers = fromPack.realStickers.filterNot { it.id == sticker.id },
-                imageDataVersion = fromPack.nextImageDataVersion()
+                imageDataVersion = fromPack.nextImageDataVersion(),
+                updatedAt = now
             )
             val updatedToPack = toPack.copy(
                 stickers = toPack.realStickers + sticker,
-                imageDataVersion = toPack.nextImageDataVersion()
+                imageDataVersion = toPack.nextImageDataVersion(),
+                updatedAt = now
             )
             val balancedFrom = if (context != null) balancePlaceholders(context, updatedFromPack) else updatedFromPack
             val balancedTo = if (context != null) balancePlaceholders(context, updatedToPack) else updatedToPack
@@ -800,7 +882,12 @@ class StickerViewModel(
     /**
      * Procesa y anade imagenes directamente a cualquier paquete especificado (por id).
      */
-    fun addImagesToPack(context: Context, targetPackId: String, uris: List<Uri>) {
+    fun addImagesToPack(
+        context: Context,
+        targetPackId: String,
+        uris: List<Uri>,
+        speedConfig: VideoSpeedConfig = VideoSpeedConfig()
+    ) {
         if (uris.isEmpty()) return
 
         val state = _uiState.value
@@ -856,7 +943,8 @@ class StickerViewModel(
                         context = context,
                         sourceUri = uri,
                         cropParameters = defaultCrop,
-                        isAnimated = isAnim
+                        isAnimated = isAnim,
+                        speedConfig = speedConfig
                     )
                     if (processed != null) {
                         val baseFile = if (isAnim) {
@@ -883,7 +971,8 @@ class StickerViewModel(
                     val updatedReal = currentTarget.realStickers + processedItems
                     val interimPack = currentTarget.copy(
                         stickers = updatedReal,
-                        imageDataVersion = currentTarget.nextImageDataVersion()
+                        imageDataVersion = currentTarget.nextImageDataVersion(),
+                        updatedAt = System.currentTimeMillis()
                     )
                     val balancedPack = balancePlaceholders(context, interimPack)
                     val updatedPacks = currentState.packs.map { p ->
@@ -1009,7 +1098,8 @@ class StickerViewModel(
                             val updatedReal = currentTarget.realStickers + newItem
                             val interimPack = currentTarget.copy(
                                 stickers = updatedReal,
-                                imageDataVersion = currentTarget.nextImageDataVersion()
+                                imageDataVersion = currentTarget.nextImageDataVersion(),
+                                updatedAt = System.currentTimeMillis()
                             )
                             val balancedPack = balancePlaceholders(context, interimPack)
                             val updatedPacks = currentState.packs.map { p ->
@@ -1093,7 +1183,8 @@ class StickerViewModel(
             }
             val updatedPack = activePack.copy(
                 stickers = updatedStickers,
-                imageDataVersion = activePack.nextImageDataVersion()
+                imageDataVersion = activePack.nextImageDataVersion(),
+                updatedAt = System.currentTimeMillis()
             )
             val updatedPacks = state.packs.map { p ->
                 if (p.id == updatedPack.id) updatedPack else p
@@ -1199,7 +1290,8 @@ class StickerViewModel(
             _uiState.update { state ->
                 val updatedPack = state.activePack.copy(
                     trayImageFile = trayFile,
-                    imageDataVersion = state.activePack.nextImageDataVersion()
+                    imageDataVersion = state.activePack.nextImageDataVersion(),
+                    updatedAt = System.currentTimeMillis()
                 )
                 val updatedPacks = state.packs.map { p ->
                     if (p.id == updatedPack.id) updatedPack else p
@@ -1238,7 +1330,8 @@ class StickerViewModel(
             _uiState.update { state ->
                 val updatedPack = state.activePack.copy(
                     trayImageFile = trayFile,
-                    imageDataVersion = state.activePack.nextImageDataVersion()
+                    imageDataVersion = state.activePack.nextImageDataVersion(),
+                    updatedAt = System.currentTimeMillis()
                 )
                 val updatedPacks = state.packs.map { p ->
                     if (p.id == updatedPack.id) updatedPack else p
@@ -1266,7 +1359,8 @@ class StickerViewModel(
             _uiState.update { state ->
                 val updatedPack = state.activePack.copy(
                     trayImageFile = trayFile,
-                    imageDataVersion = state.activePack.nextImageDataVersion()
+                    imageDataVersion = state.activePack.nextImageDataVersion(),
+                    updatedAt = System.currentTimeMillis()
                 )
                 val updatedPacks = state.packs.map { p ->
                     if (p.id == updatedPack.id) updatedPack else p
@@ -1302,7 +1396,8 @@ class StickerViewModel(
             }
             val updatedPack = activePack.copy(
                 stickers = updatedStickers,
-                imageDataVersion = activePack.nextImageDataVersion()
+                imageDataVersion = activePack.nextImageDataVersion(),
+                updatedAt = System.currentTimeMillis()
             )
             val updatedPacks = state.packs.map { p ->
                 if (p.id == updatedPack.id) updatedPack else p

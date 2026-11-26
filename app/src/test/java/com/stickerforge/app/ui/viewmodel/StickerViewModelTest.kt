@@ -1,6 +1,9 @@
 package com.stickerforge.app.ui.viewmodel
 
 import android.net.Uri
+import com.stickerforge.app.model.PackSortOption
+import com.stickerforge.app.model.StickerPack
+import com.stickerforge.app.model.sortedByOption
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -31,8 +34,51 @@ class StickerViewModelTest {
     fun testInitialState() {
         val state = viewModel.uiState.value
         assertEquals(CurrentScreen.PACKS_LIST, state.currentScreen)
-        assertEquals(1, state.packs.size)
-        assertFalse("El pack inicial debe ser estatico por defecto", state.packs.first().isAnimated)
+        assertTrue("Una instalacion limpia debe iniciar con 0 paquetes", state.packs.isEmpty())
+    }
+
+    @Test
+    fun testPackSortingOptions() {
+        val packA = StickerPack(id = "1", name = "Alpha", createdAt = 100L, updatedAt = 300L)
+        val packB = StickerPack(id = "2", name = "Zeta", createdAt = 200L, updatedAt = 100L)
+        val packC = StickerPack(id = "3", name = "Medio", createdAt = 300L, updatedAt = 200L)
+        val list = listOf(packA, packB, packC)
+
+        assertEquals(listOf("Alpha", "Medio", "Zeta"), list.sortedByOption(PackSortOption.NAME_ASC).map { it.name })
+        assertEquals(listOf("Zeta", "Medio", "Alpha"), list.sortedByOption(PackSortOption.NAME_DESC).map { it.name })
+        assertEquals(listOf("Medio", "Zeta", "Alpha"), list.sortedByOption(PackSortOption.CREATED_DESC).map { it.name })
+        assertEquals(listOf("Alpha", "Zeta", "Medio"), list.sortedByOption(PackSortOption.CREATED_ASC).map { it.name })
+        assertEquals(listOf("Alpha", "Medio", "Zeta"), list.sortedByOption(PackSortOption.UPDATED_DESC).map { it.name })
+        assertEquals(listOf("Zeta", "Medio", "Alpha"), list.sortedByOption(PackSortOption.UPDATED_ASC).map { it.name })
+    }
+
+    @Test
+    fun testDeleteStickerConfirmationToggleAndReset() {
+        assertFalse(viewModel.uiState.value.skipDeleteStickerConfirm)
+        viewModel.setSkipDeleteStickerConfirm(true)
+        assertTrue(viewModel.uiState.value.skipDeleteStickerConfirm)
+
+        viewModel.resetDeleteStickerConfirm()
+        assertFalse(viewModel.uiState.value.skipDeleteStickerConfirm)
+        assertEquals("Confirmacion al eliminar stickers restablecida", viewModel.uiState.value.statusMessage)
+    }
+
+    @Test
+    fun testBatchUpdateAndDeletePacks() {
+        viewModel.createNewPack("Pack Uno", publisher = "Autor A", isAnimated = false)
+        val id1 = viewModel.uiState.value.activePack.id
+        Thread.sleep(450)
+        viewModel.createNewPack("Pack Dos", publisher = "Autor B", isAnimated = false)
+        val id2 = viewModel.uiState.value.activePack.id
+
+        viewModel.batchUpdatePacks(setOf(id1, id2), newName = null, newPublisher = "Zinko Batch")
+        val updated = viewModel.uiState.value.packs
+        assertEquals("Pack Uno", updated.first { it.id == id1 }.name)
+        assertEquals("Zinko Batch", updated.first { it.id == id1 }.publisher)
+        assertEquals("Zinko Batch", updated.first { it.id == id2 }.publisher)
+
+        viewModel.deletePacks(setOf(id1, id2))
+        assertTrue(viewModel.uiState.value.packs.isEmpty())
     }
 
     @Test

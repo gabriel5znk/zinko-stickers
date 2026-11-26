@@ -144,11 +144,14 @@ fun PackMetadataReviewScreen(
         }
     }
 
-    // Asegurar que el tray icon exista y placeholders esten correctamente balanceados con su tipo
-    LaunchedEffect(activePack.id) {
+    // Asegurar que el tray icon exista, placeholders esten balanceados y emojis faltantes se completen automaticamente
+    LaunchedEffect(activePack.id, activePack.stickersMissingEmojisCount) {
         viewModel.ensurePlaceholdersBalancedForActivePack(context)
         if (activePack.trayImageFile == null || !activePack.trayImageFile.exists()) {
             viewModel.setPepeSmolderTrayIconForActivePack(context)
+        }
+        if (activePack.stickersMissingEmojisCount > 0) {
+            viewModel.autoAssignDefaultEmojisToUnlabeledStickers()
         }
     }
 

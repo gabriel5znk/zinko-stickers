@@ -1,11 +1,15 @@
 package com.stickerforge.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -26,10 +30,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Animation
@@ -39,12 +46,16 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Update
@@ -52,6 +63,7 @@ import androidx.compose.material.icons.filled.Warning
 import com.stickerforge.app.BuildConfig
 import com.stickerforge.app.domain.WhatsAppExporter
 import com.stickerforge.app.ui.components.AppUpdateDialog
+import com.stickerforge.app.ui.components.PackSortDropdownButton
 import android.widget.Toast
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -95,9 +107,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -128,15 +142,24 @@ fun PackListScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var isSearchActive by remember { mutableStateOf(false) }
+    var isSearchActive by remember { mutableStateOf(uiState.searchQuery.isNotBlank()) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var packToDelete by remember { mutableStateOf<StickerPack?>(null) }
     var showOptionsMenu by remember { mutableStateOf(false) }
     var showExportBackupDialog by remember { mutableStateOf(false) }
     var selectedPackIdsForExport by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedPackIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val isSelectionMode = selectedPackIds.isNotEmpty()
+    var showBatchDeleteConfirm by remember { mutableStateOf(false) }
+    var showBatchEditDialog by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = isSelectionMode) {
+        selectedPackIds = emptySet()
+    }
 
     // Launcher para exportar respaldo a archivo comprimido .zip
     val createZipLauncher = rememberLauncherForActivityResult(
@@ -210,11 +233,84 @@ fun PackListScreen(
         }
     }
 
+    LaunchedEffect(uiState.statusMessage) {
+        uiState.statusMessage?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            viewModel.dismissStatusMessage()
+        }
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            if (isSearchActive) {
+            if (isSelectionMode) {
+                TopAppBar(
+                    navigationIcon = {
+                        IconButton(onClick = { selectedPackIds = emptySet() }) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Cancelar seleccion",
+                                tint = TextPrimary
+                            )
+                        }
+                    },
+                    title = {
+                        Text(
+                            text = "${selectedPackIds.size} seleccionado(s)",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            color = TextPrimary
+                        )
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = {
+                                val visibleIds = uiState.filteredPacks.map { it.id }.toSet()
+                                selectedPackIds = if (visibleIds.isNotEmpty() && visibleIds.all { it in selectedPackIds }) {
+                                    emptySet()
+                                } else {
+                                    visibleIds
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SelectAll,
+                                contentDescription = "Seleccionar todos",
+                                tint = TextPrimary
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                selectedPackIdsForExport = selectedPackIds
+                                selectedPackIds = emptySet()
+                                createZipLauncher.launch("zinko_stickers_backup_${System.currentTimeMillis()}.zip")
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FileDownload,
+                                contentDescription = "Respaldar seleccionados",
+                                tint = EmeraldLight
+                            )
+                        }
+                        IconButton(onClick = { showBatchEditDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Editar seleccionados",
+                                tint = AccentTeal
+                            )
+                        }
+                        IconButton(onClick = { showBatchDeleteConfirm = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Eliminar seleccionados",
+                                tint = ErrorRed
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceDark)
+                )
+            } else if (isSearchActive) {
                 TopAppBar(
                     title = {
                         OutlinedTextField(
@@ -228,6 +324,10 @@ fun PackListScreen(
                                 )
                             },
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(
+                                onSearch = { focusManager.clearFocus() }
+                            ),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = TextPrimary,
                                 unfocusedTextColor = TextPrimary,
@@ -244,7 +344,7 @@ fun PackListScreen(
                             viewModel.setSearchQuery("")
                         }) {
                             Icon(
-                                imageVector = Icons.Default.Close,
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Cerrar busqueda",
                                 tint = TextSecondary
                             )
@@ -299,6 +399,12 @@ fun PackListScreen(
                                 tint = TextPrimary
                             )
                         }
+
+                        PackSortDropdownButton(
+                            selectedOption = uiState.packSortOption,
+                            onSelectOption = { viewModel.setPackSortOption(it) },
+                            compactIconOnly = true
+                        )
 
                         Box {
                             IconButton(onClick = { showOptionsMenu = true }) {
@@ -418,6 +524,43 @@ fun PackListScreen(
                                         viewModel.checkForAppUpdate(context, isManualCheck = true)
                                     }
                                 )
+
+                                HorizontalDivider(
+                                    color = Color(0x22FFFFFF),
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                )
+
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(
+                                                text = "Restablecer confirmacion al borrar",
+                                                color = TextPrimary,
+                                                fontSize = 13.sp
+                                            )
+                                            Text(
+                                                text = if (uiState.skipDeleteStickerConfirm) {
+                                                    "Actualmente omitida (tocar para activar)"
+                                                } else {
+                                                    "Confirmacion activa"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (uiState.skipDeleteStickerConfirm) WarningAmber else TextSecondary
+                                            )
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.RestartAlt,
+                                            contentDescription = null,
+                                            tint = if (uiState.skipDeleteStickerConfirm) WarningAmber else TextSecondary
+                                        )
+                                    },
+                                    onClick = {
+                                        showOptionsMenu = false
+                                        viewModel.resetDeleteStickerConfirm()
+                                    }
+                                )
                             }
                         }
                     },
@@ -485,15 +628,30 @@ fun PackListScreen(
             )
 
             val displayPacks = uiState.filteredPacks
+            val hasSearchQuery = uiState.searchQuery.isNotBlank()
+            val hasCategoryFilter = uiState.selectedFilter != PackFilter.ALL
+            val hasAnyFilter = hasSearchQuery || hasCategoryFilter
+            val gridState = rememberLazyGridState()
+
+            LaunchedEffect(uiState.packSortOption) {
+                if (displayPacks.isNotEmpty()) {
+                    gridState.scrollToItem(0)
+                }
+            }
 
             if (displayPacks.isEmpty()) {
                 EmptyPacksResultView(
-                    hasQuery = uiState.searchQuery.isNotBlank(),
-                    onClearSearch = { viewModel.setSearchQuery("") },
+                    hasQuery = hasAnyFilter,
+                    onClearSearch = {
+                        isSearchActive = false
+                        viewModel.setSearchQuery("")
+                        viewModel.setFilter(PackFilter.ALL)
+                    },
                     onCreatePack = { showCreateDialog = true }
                 )
             } else {
                 LazyVerticalGrid(
+                    state = gridState,
                     columns = GridCells.Adaptive(minSize = 160.dp),
                     contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -501,9 +659,29 @@ fun PackListScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(displayPacks, key = { it.id }) { pack ->
+                        val isSelected = pack.id in selectedPackIds
                         PackCardItem(
                             pack = pack,
-                            onClick = { viewModel.openPack(pack.id) },
+                            isSelectionMode = isSelectionMode,
+                            isSelected = isSelected,
+                            onClick = {
+                                if (isSelectionMode) {
+                                    selectedPackIds = if (isSelected) {
+                                        selectedPackIds - pack.id
+                                    } else {
+                                        selectedPackIds + pack.id
+                                    }
+                                } else {
+                                    viewModel.openPack(pack.id)
+                                }
+                            },
+                            onLongClick = {
+                                selectedPackIds = if (isSelected) {
+                                    selectedPackIds - pack.id
+                                } else {
+                                    selectedPackIds + pack.id
+                                }
+                            },
                             onDelete = { packToDelete = pack },
                             onExportToWhatsApp = {
                                 val installed = WhatsAppExporter.getInstalledWhatsAppPackages(context)
@@ -647,6 +825,55 @@ fun PackListScreen(
         )
     }
 
+    if (showBatchDeleteConfirm && selectedPackIds.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { showBatchDeleteConfirm = false },
+            title = {
+                Text(
+                    text = "Eliminar ${selectedPackIds.size} paquete(s)",
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = "¿Estas seguro de que deseas eliminar los ${selectedPackIds.size} paquetes seleccionados? Esta accion no se puede deshacer.",
+                    color = TextSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deletePacks(selectedPackIds)
+                        selectedPackIds = emptySet()
+                        showBatchDeleteConfirm = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = ErrorRed)
+                ) {
+                    Text("Eliminar todos", color = TextPrimary, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBatchDeleteConfirm = false }) {
+                    Text("Cancelar", color = TextSecondary)
+                }
+            },
+            containerColor = SurfaceDark
+        )
+    }
+
+    if (showBatchEditDialog && selectedPackIds.isNotEmpty()) {
+        BatchEditPacksDialog(
+            selectedCount = selectedPackIds.size,
+            onDismiss = { showBatchEditDialog = false },
+            onConfirm = { newName, newPublisher ->
+                viewModel.batchUpdatePacks(selectedPackIds, newName, newPublisher)
+                selectedPackIds = emptySet()
+                showBatchEditDialog = false
+            }
+        )
+    }
+
     if (uiState.isUpdateDialogVisible && uiState.availableUpdate != null) {
         AppUpdateDialog(
             updateInfo = uiState.availableUpdate!!,
@@ -752,10 +979,14 @@ fun PackFilterChipsRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PackCardItem(
     pack: StickerPack,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
     onDelete: () -> Unit,
     onExportToWhatsApp: () -> Unit
 ) {
@@ -765,8 +996,12 @@ fun PackCardItem(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            ),
         shape = RoundedCornerShape(14.dp),
+        border = if (isSelected) BorderStroke(2.dp, EmeraldPrimary) else null,
         colors = CardDefaults.cardColors(containerColor = CardDark)
     ) {
         Column {
@@ -779,6 +1014,28 @@ fun PackCardItem(
                 contentAlignment = Alignment.Center
             ) {
                 TransparencyGrid()
+
+                if (isSelectionMode) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(8.dp)
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(if (isSelected) EmeraldPrimary else SurfaceDark.copy(alpha = 0.85f))
+                            .border(1.5.dp, if (isSelected) EmeraldPrimary else TextSecondary, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = SurfaceDark,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
 
                 if (pack.stickers.isEmpty()) {
                     Column(
@@ -1028,6 +1285,77 @@ fun PackCardItem(
             }
         }
     }
+}
+
+@Composable
+fun BatchEditPacksDialog(
+    selectedCount: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (newName: String?, newPublisher: String?) -> Unit
+) {
+    var newName by remember { mutableStateOf("") }
+    var newPublisher by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Editar $selectedCount paquete(s)",
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Deja un campo vacio si no deseas modificarlo en los paquetes seleccionados.",
+                    fontSize = 12.sp,
+                    color = TextSecondary
+                )
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    label = { Text("Nuevo nombre del pack (opcional)") },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = EmeraldPrimary,
+                        unfocusedBorderColor = Color(0xFF2A3942),
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = newPublisher,
+                    onValueChange = { newPublisher = it },
+                    label = { Text("Nuevo nombre del autor (opcional)") },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = EmeraldPrimary,
+                        unfocusedBorderColor = Color(0xFF2A3942),
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = newName.isNotBlank() || newPublisher.isNotBlank(),
+                onClick = { onConfirm(newName.takeIf { it.isNotBlank() }, newPublisher.takeIf { it.isNotBlank() }) },
+                colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
+            ) {
+                Text("Aplicar", color = SurfaceDark, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar", color = TextSecondary)
+            }
+        },
+        containerColor = SurfaceDark
+    )
 }
 
 @Composable

@@ -84,7 +84,7 @@ fun StickerMetadataDialog(
     var hasUserEditedKeywordsManually by remember { mutableStateOf(stickerItem.accessibilityText.isNotBlank()) }
 
     val emojiCategories = listOf(
-        "Populares" to listOf("😂", "😊", "😮", "😭", "😡", "✖️", "🎵", "▶️", "📸", "🐸", "💃", "👌", "🗿", "😨", "❤️", "🔥", "😴", "🤔", "🤡", "😎", "🙏", "🤦", "💀", "⬜"),
+        "Populares" to listOf("😂", "😊", "😮", "😭", "😡", "👍", "✖️", "🎵", "▶️", "📸", "🐸", "💃", "👌", "🗿", "😨", "❤️", "🔥", "😴", "🤔", "🤡", "😎", "🙏", "🤦", "💀", "⬜"),
         "Emociones" to listOf("😂", "😊", "😮", "😭", "😡", "😨", "😴", "🤔", "🤡", "😎", "😀", "🤣", "😍", "🥳", "😱", "🥺"),
         "Gestos y Personas" to listOf("💃", "👌", "🙏", "🤦", "👍", "👎", "👏", "💪", "🤷", "👀", "🤠", "🤪", "🤐", "🤫"),
         "Objetos y Simbolos" to listOf("✖️", "🎵", "▶️", "📸", "🗿", "❤️", "🔥", "💀", "⬜", "✨", "🎉", "💯", "⭐", "🚀", "🎁", "💡", "💥", "💣", "☕", "⚽"),
@@ -95,6 +95,7 @@ fun StickerMetadataDialog(
 
     val emojiKeywordMap = remember {
         mapOf(
+            "👍" to listOf("like", "facebook", "fb", "pulgar", "me gusta", "bien", "ok", "aprobado"),
             "▶️" to listOf("youtube", "video", "reproducir", "play", "boton", "short", "yt", "clip", "streaming"),
             "📸" to listOf("instagram", "ig", "camara", "foto", "reel", "post", "fotografia", "captura", "imagen", "picture"),
             "✖️" to listOf("x", "twitter", "cruz", "multiplicacion", "cancelar", "cross", "tache", "cerrar", "simbolo"),

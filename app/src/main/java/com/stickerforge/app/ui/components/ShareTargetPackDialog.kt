@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +47,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stickerforge.app.R
+import com.stickerforge.app.model.PackSortOption
 import com.stickerforge.app.model.StickerPack
+import com.stickerforge.app.model.sortedByOption
 import com.stickerforge.app.ui.theme.AccentTeal
 import com.stickerforge.app.ui.theme.AnimatedPurple
 import com.stickerforge.app.ui.theme.CardDark
@@ -67,12 +70,15 @@ sealed class SharedMediaPayload {
 fun ShareTargetPackDialog(
     payload: SharedMediaPayload,
     packs: List<StickerPack>,
+    sortOption: PackSortOption = PackSortOption.CREATED_DESC,
+    onSelectSortOption: (PackSortOption) -> Unit = {},
     onDismiss: () -> Unit,
     onSelectPack: (targetPackId: String) -> Unit,
     onCreatePackAndImport: (name: String, isAnimated: Boolean) -> Unit
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var newPackName by remember { mutableStateOf("") }
+    var searchQuery by remember { mutableStateOf("") }
 
     // Determinar si el payload requiere paquete animado
     val isLikelyVideo = when (payload) {
@@ -182,13 +188,44 @@ fun ShareTargetPackDialog(
                         )
                     }
                 } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 260.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        packs.forEach { pack ->
+                    PackSearchAndSortBar(
+                        searchQuery = searchQuery,
+                        onSearchQueryChange = { searchQuery = it },
+                        sortOption = sortOption,
+                        onSelectSortOption = onSelectSortOption
+                    )
+
+                    val displayedPacks = remember(packs, searchQuery, sortOption) {
+                        packs.filter {
+                            searchQuery.isBlank() || it.name.contains(searchQuery.trim(), ignoreCase = true)
+                        }.sortedByOption(sortOption)
+                    }
+
+                    if (displayedPacks.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No se encontraron paquetes que coincidan con \"${searchQuery.trim()}\".",
+                                fontSize = 12.sp,
+                                color = TextSecondary
+                            )
+                        }
+                    } else {
+                        val listScrollState = rememberScrollState()
+                        LaunchedEffect(sortOption) {
+                            listScrollState.scrollTo(0)
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 260.dp)
+                                .verticalScroll(listScrollState)
+                        ) {
+                            displayedPacks.forEach { pack ->
                             val isFull = pack.count >= 30
                             Card(
                                 modifier = Modifier
@@ -234,6 +271,7 @@ fun ShareTargetPackDialog(
                                 }
                             }
                         }
+                    }
                     }
                 }
 

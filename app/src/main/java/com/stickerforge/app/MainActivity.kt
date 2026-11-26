@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.stickerforge.app.ui.components.ShareTargetPackDialog
 import com.stickerforge.app.ui.components.SharedMediaPayload
+import com.stickerforge.app.ui.components.VideoSpeedConfigDialog
 
 class MainActivity : ComponentActivity() {
 
@@ -49,42 +50,64 @@ class MainActivity : ComponentActivity() {
                     val uiState by stickerViewModel.uiState.collectAsStateWithLifecycle()
                     val context = LocalContext.current
                     var activeSharePayload by remember { pendingSharePayload }
+                    var pendingSpeedTarget by remember { mutableStateOf<Pair<SharedMediaPayload, String>?>(null) }
+
+                    val executeShareImport: (SharedMediaPayload, String, com.stickerforge.app.model.VideoSpeedConfig) -> Unit = { payload, targetPackId, speedConfig ->
+                        when (payload) {
+                            is SharedMediaPayload.TextUrl -> {
+                                stickerViewModel.addUrlMediaToPack(context, targetPackId, payload.url, speedConfig)
+                            }
+                            is SharedMediaPayload.SingleMedia -> {
+                                stickerViewModel.addImagesToPack(context, targetPackId, listOf(payload.uri), speedConfig)
+                            }
+                            is SharedMediaPayload.MultipleImages -> {
+                                stickerViewModel.addImagesToPack(context, targetPackId, payload.uris, speedConfig)
+                            }
+                        }
+                    }
 
                     // Dialogo cuando se comparte contenido hacia la app desde otra aplicacion
                     activeSharePayload?.let { payload ->
                         ShareTargetPackDialog(
                             payload = payload,
                             packs = uiState.packs,
+                            sortOption = uiState.packSortOption,
+                            onSelectSortOption = { stickerViewModel.setPackSortOption(it) },
                             onDismiss = { activeSharePayload = null },
                             onSelectPack = { targetPackId ->
                                 activeSharePayload = null
-                                when (payload) {
-                                    is SharedMediaPayload.TextUrl -> {
-                                        stickerViewModel.addUrlMediaToPack(context, targetPackId, payload.url)
-                                    }
-                                    is SharedMediaPayload.SingleMedia -> {
-                                        stickerViewModel.addImagesToPack(context, targetPackId, listOf(payload.uri))
-                                    }
-                                    is SharedMediaPayload.MultipleImages -> {
-                                        stickerViewModel.addImagesToPack(context, targetPackId, payload.uris)
-                                    }
+                                val targetPack = uiState.packs.firstOrNull { it.id == targetPackId }
+                                val needsVideoConfig = targetPack?.isAnimated == true &&
+                                    (payload is SharedMediaPayload.TextUrl || (payload is SharedMediaPayload.SingleMedia && payload.isVideo))
+                                if (needsVideoConfig) {
+                                    pendingSpeedTarget = payload to targetPackId
+                                } else {
+                                    executeShareImport(payload, targetPackId, com.stickerforge.app.model.VideoSpeedConfig())
                                 }
                             },
                             onCreatePackAndImport = { name, isAnimated ->
                                 activeSharePayload = null
                                 stickerViewModel.createNewPack(name = name, isAnimated = isAnimated)
                                 val newPack = stickerViewModel.uiState.value.activePack
-                                when (payload) {
-                                    is SharedMediaPayload.TextUrl -> {
-                                        stickerViewModel.addUrlMediaToPack(context, newPack.id, payload.url)
-                                    }
-                                    is SharedMediaPayload.SingleMedia -> {
-                                        stickerViewModel.addImagesToPack(context, newPack.id, listOf(payload.uri))
-                                    }
-                                    is SharedMediaPayload.MultipleImages -> {
-                                        stickerViewModel.addImagesToPack(context, newPack.id, payload.uris)
-                                    }
+                                val needsVideoConfig = newPack.isAnimated &&
+                                    (payload is SharedMediaPayload.TextUrl || (payload is SharedMediaPayload.SingleMedia && payload.isVideo))
+                                if (needsVideoConfig) {
+                                    pendingSpeedTarget = payload to newPack.id
+                                } else {
+                                    executeShareImport(payload, newPack.id, com.stickerforge.app.model.VideoSpeedConfig())
                                 }
+                            }
+                        )
+                    }
+
+                    pendingSpeedTarget?.let { (payload, targetPackId) ->
+                        val targetPackName = uiState.packs.firstOrNull { it.id == targetPackId }?.name ?: "Paquete"
+                        VideoSpeedConfigDialog(
+                            packName = targetPackName,
+                            onDismiss = { pendingSpeedTarget = null },
+                            onConfirm = { speedConfig ->
+                                pendingSpeedTarget = null
+                                executeShareImport(payload, targetPackId, speedConfig)
                             }
                         )
                     }
