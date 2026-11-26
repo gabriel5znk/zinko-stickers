@@ -40,7 +40,10 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
+import com.stickerforge.app.ui.components.VideoSpeedConfigDialog
+import com.stickerforge.app.ui.components.formatSummary
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.foundation.layout.heightIn
@@ -162,10 +165,12 @@ fun PackDetailScreen(
     }
 
     val onAddMediaClick = {
-        if (activePack.isAnimated) {
-            showAddAnimatedOptionsDialog = true
-        } else {
-            showAddStaticOptionsDialog = true
+        if (!uiState.isProcessing) {
+            if (activePack.isAnimated) {
+                showAddAnimatedOptionsDialog = true
+            } else {
+                showAddStaticOptionsDialog = true
+            }
         }
     }
 
@@ -250,7 +255,10 @@ fun PackDetailScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showUrlImportDialog = true }) {
+                    IconButton(
+                        enabled = !uiState.isProcessing,
+                        onClick = { showUrlImportDialog = true }
+                    ) {
                         Icon(
                             imageVector = Icons.Default.Link,
                             contentDescription = "Importar desde enlace (URL)",
@@ -525,7 +533,9 @@ fun PackDetailScreen(
 
     if (showUrlImportDialog) {
         UrlMediaImportDialog(
+            packName = activePack.name,
             isAnimatedPack = activePack.isAnimated,
+            packMaxDurationMs = activePack.effectiveMaxDurationMs,
             onDismiss = { showUrlImportDialog = false },
             onImport = { url, speedConfig ->
                 showUrlImportDialog = false
@@ -536,6 +546,8 @@ fun PackDetailScreen(
 
     if (showAddAnimatedOptionsDialog) {
         AddAnimatedMediaOptionsDialog(
+            packName = activePack.name,
+            packMaxDurationMs = activePack.effectiveMaxDurationMs,
             onDismiss = { showAddAnimatedOptionsDialog = false },
             onPickGallery = { config ->
                 pendingSpeedConfig = config
@@ -1267,16 +1279,31 @@ fun EditPackDetailsDialog(
 
 @Composable
 fun UrlMediaImportDialog(
+    packName: String = "Paquete",
     isAnimatedPack: Boolean,
+    packMaxDurationMs: Long = VideoSpeedConfig.MAX_WHATSAPP_DURATION_MS,
     onDismiss: () -> Unit,
     onImport: (url: String, speedConfig: VideoSpeedConfig) -> Unit
 ) {
     val clipboardManager = LocalClipboardManager.current
     var urlText by remember { mutableStateOf("") }
-    var durationMode by remember { mutableStateOf(VideoDurationMode.TRUNCATE_AT_MAX) }
-    var customSpeed by remember { mutableFloatStateOf(1.5f) }
+    var speedConfig by remember { mutableStateOf(VideoSpeedConfig()) }
+    var showSpeedDialog by remember { mutableStateOf(false) }
     val detectedPlatform = remember(urlText) {
         UniversalMediaResolver.detectPlatform(urlText.trim())
+    }
+
+    if (showSpeedDialog) {
+        VideoSpeedConfigDialog(
+            packName = packName,
+            packMaxDurationMs = packMaxDurationMs,
+            initialConfig = speedConfig,
+            onDismiss = { showSpeedDialog = false },
+            onConfirm = { updated ->
+                speedConfig = updated
+                showSpeedDialog = false
+            }
+        )
     }
 
     AlertDialog(
@@ -1301,7 +1328,7 @@ fun UrlMediaImportDialog(
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Pega un enlace de YouTube, Instagram, TikTok, Twitter / X o un archivo directo.",
+                    text = "Pega un enlace de YouTube, Instagram, TikTok, Twitter / X, Facebook o un archivo directo.",
                     fontSize = 13.sp,
                     color = TextSecondary
                 )
@@ -1416,86 +1443,32 @@ fun UrlMediaImportDialog(
 
                 if (isAnimatedPack) {
                     Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Velocidad y duracion del sticker:",
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary,
-                        fontSize = 12.sp
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    OutlinedButton(
+                        onClick = { showSpeedDialog = true },
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        FilterChip(
-                            selected = durationMode == VideoDurationMode.TRUNCATE_AT_MAX,
-                            onClick = { durationMode = VideoDurationMode.TRUNCATE_AT_MAX },
-                            label = { Text("1.0x (Hasta 9.6s)", fontSize = 11.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = EmeraldPrimary.copy(alpha = 0.2f),
-                                selectedLabelColor = EmeraldPrimary
-                            )
+                        Icon(
+                            imageVector = Icons.Default.Speed,
+                            contentDescription = null,
+                            tint = EmeraldPrimary,
+                            modifier = Modifier.size(18.dp)
                         )
-                        FilterChip(
-                            selected = durationMode == VideoDurationMode.FIT_FULL_VIDEO,
-                            onClick = { durationMode = VideoDurationMode.FIT_FULL_VIDEO },
-                            label = { Text("Completo (hasta 3x)", fontSize = 11.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = EmeraldPrimary.copy(alpha = 0.2f),
-                                selectedLabelColor = EmeraldPrimary
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Ajustes de velocidad",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextPrimary
                             )
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        FilterChip(
-                            selected = durationMode == VideoDurationMode.CUSTOM_SPEED,
-                            onClick = { durationMode = VideoDurationMode.CUSTOM_SPEED },
-                            label = { Text("Velocidad manual", fontSize = 11.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = EmeraldPrimary.copy(alpha = 0.2f),
-                                selectedLabelColor = EmeraldPrimary
+                            Text(
+                                text = speedConfig.formatSummary(packMaxDurationMs),
+                                fontSize = 11.sp,
+                                color = TextSecondary
                             )
-                        )
-                    }
-
-                    if (durationMode == VideoDurationMode.CUSTOM_SPEED) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            listOf(1.0f, 1.25f, 1.5f, 2.0f, 3.0f).forEach { speed ->
-                                FilterChip(
-                                    selected = customSpeed == speed,
-                                    onClick = { customSpeed = speed },
-                                    label = { Text("${speed}x", fontSize = 11.sp) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = EmeraldPrimary.copy(alpha = 0.25f),
-                                        selectedLabelColor = EmeraldPrimary
-                                    )
-                                )
-                            }
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-                    val speedExplanation = when (durationMode) {
-                        VideoDurationMode.TRUNCATE_AT_MAX -> "Velocidad normal (1.0x). Corta a 9.6s con descarga rapida optimizada."
-                        VideoDurationMode.FIT_FULL_VIDEO -> "Acelera automaticamente el video hasta 3.0x para encajar el video completo en 9.6s."
-                        VideoDurationMode.CUSTOM_SPEED -> "Velocidad fija a ${customSpeed}x. Accion acelerada en el sticker."
-                    }
-                    Text(
-                        text = speedExplanation,
-                        fontSize = 10.sp,
-                        color = TextSecondary,
-                        lineHeight = 13.sp
-                    )
                 }
             }
         },
@@ -1503,11 +1476,7 @@ fun UrlMediaImportDialog(
             Button(
                 onClick = {
                     if (urlText.isNotBlank()) {
-                        val config = VideoSpeedConfig(
-                            mode = durationMode,
-                            speedMultiplier = if (durationMode == VideoDurationMode.CUSTOM_SPEED) customSpeed else 1.0f
-                        )
-                        onImport(urlText.trim(), config)
+                        onImport(urlText.trim(), speedConfig)
                     }
                 },
                 enabled = urlText.isNotBlank(),
@@ -1531,15 +1500,30 @@ fun UrlMediaImportDialog(
 
 @Composable
 fun AddAnimatedMediaOptionsDialog(
+    packName: String = "Paquete",
+    packMaxDurationMs: Long = VideoSpeedConfig.MAX_WHATSAPP_DURATION_MS,
     onDismiss: () -> Unit,
     onPickGallery: (VideoSpeedConfig) -> Unit,
     onImportUrl: () -> Unit,
     onImportTwitter: (() -> Unit)? = null,
     onImportTikTok: (() -> Unit)? = null
 ) {
-    var durationMode by remember { mutableStateOf(VideoDurationMode.TRUNCATE_AT_MAX) }
-    var customSpeed by remember { mutableFloatStateOf(1.5f) }
+    var speedConfig by remember { mutableStateOf(VideoSpeedConfig()) }
+    var showSpeedDialog by remember { mutableStateOf(false) }
     val handleImportUrl = onImportUrl
+
+    if (showSpeedDialog) {
+        VideoSpeedConfigDialog(
+            packName = packName,
+            packMaxDurationMs = packMaxDurationMs,
+            initialConfig = speedConfig,
+            onDismiss = { showSpeedDialog = false },
+            onConfirm = { updated ->
+                speedConfig = updated
+                showSpeedDialog = false
+            }
+        )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1562,12 +1546,8 @@ fun AddAnimatedMediaOptionsDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            val config = VideoSpeedConfig(
-                                mode = durationMode,
-                                speedMultiplier = if (durationMode == VideoDurationMode.CUSTOM_SPEED) customSpeed else 1.0f
-                            )
                             onDismiss()
-                            onPickGallery(config)
+                            onPickGallery(speedConfig)
                         }
                 ) {
                     Row(
@@ -1626,11 +1606,38 @@ fun AddAnimatedMediaOptionsDialog(
                                 fontSize = 14.sp
                             )
                             Text(
-                                text = "YouTube, Instagram, TikTok, Twitter / X o enlace directo",
+                                text = "YouTube, Instagram, TikTok, Twitter / X, Facebook o enlace directo",
                                 color = TextSecondary,
                                 fontSize = 12.sp
                             )
                         }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = { showSpeedDialog = true },
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Speed,
+                        contentDescription = null,
+                        tint = EmeraldPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Ajustes de velocidad",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = speedConfig.formatSummary(packMaxDurationMs),
+                            fontSize = 11.sp,
+                            color = TextSecondary
+                        )
                     }
                 }
             }

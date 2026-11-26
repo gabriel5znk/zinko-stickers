@@ -67,6 +67,7 @@ class StickerPackRepository(
                 packObj.put("tray_image_file", pack.trayImageFile?.absolutePath ?: "")
                 packObj.put("created_at", pack.createdAt)
                 packObj.put("updated_at", pack.updatedAt)
+                packObj.put("max_duration_ms", pack.effectiveMaxDurationMs)
 
                 val stickersArray = JSONArray()
                 for (sticker in pack.stickers) {
@@ -96,6 +97,12 @@ class StickerPackRepository(
                     cropObj.put("offset_y", sticker.cropParams.offsetY.toDouble())
                     cropObj.put("rotation", sticker.cropParams.rotationDegrees.toDouble())
                     cropObj.put("viewport_size", sticker.cropParams.viewportSizePx.toDouble())
+                    cropObj.put("crop_left", sticker.cropParams.cropLeft.toDouble())
+                    cropObj.put("crop_top", sticker.cropParams.cropTop.toDouble())
+                    cropObj.put("crop_right", sticker.cropParams.cropRight.toDouble())
+                    cropObj.put("crop_bottom", sticker.cropParams.cropBottom.toDouble())
+                    cropObj.put("remove_background", sticker.cropParams.removeBackground)
+                    cropObj.put("bg_removal_tolerance", sticker.cropParams.bgRemovalTolerance)
                     sObj.put("crop_params", cropObj)
 
                     stickersArray.put(sObj)
@@ -162,6 +169,7 @@ class StickerPackRepository(
                 val fallbackTs = System.currentTimeMillis() - ((packsArray.length() - i) * 1000L)
                 val createdAt = pObj.optLong("created_at", fallbackTs).let { if (it > 0L) it else fallbackTs }
                 val updatedAt = pObj.optLong("updated_at", createdAt).let { if (it > 0L) it else createdAt }
+                val maxDurationMs = pObj.optLong("max_duration_ms", 9600L).coerceIn(1000L, 9600L)
 
                 val stickersArray = pObj.optJSONArray("stickers") ?: JSONArray()
                 val stickersList = mutableListOf<PackStickerItem>()
@@ -201,7 +209,13 @@ class StickerPackRepository(
                                 offsetX = cropObj.optDouble("offset_x", 0.0).toFloat(),
                                 offsetY = cropObj.optDouble("offset_y", 0.0).toFloat(),
                                 rotationDegrees = cropObj.optDouble("rotation", 0.0).toFloat(),
-                                viewportSizePx = cropObj.optDouble("viewport_size", 512.0).toFloat()
+                                viewportSizePx = cropObj.optDouble("viewport_size", 512.0).toFloat(),
+                                cropLeft = cropObj.optDouble("crop_left", 0.0).toFloat().coerceIn(0f, 0.95f),
+                                cropTop = cropObj.optDouble("crop_top", 0.0).toFloat().coerceIn(0f, 0.95f),
+                                cropRight = cropObj.optDouble("crop_right", 1.0).toFloat().coerceIn(0.05f, 1f),
+                                cropBottom = cropObj.optDouble("crop_bottom", 1.0).toFloat().coerceIn(0.05f, 1f),
+                                removeBackground = cropObj.optBoolean("remove_background", false),
+                                bgRemovalTolerance = cropObj.optInt("bg_removal_tolerance", 32).coerceIn(5, 100)
                             )
                         } else {
                             CropParameters()
@@ -245,7 +259,8 @@ class StickerPackRepository(
                         trayImageFile = trayFile,
                         stickers = stickersList,
                         createdAt = createdAt,
-                        updatedAt = updatedAt
+                        updatedAt = updatedAt,
+                        maxDurationMs = maxDurationMs
                     )
                 )
             }

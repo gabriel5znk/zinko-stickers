@@ -224,7 +224,8 @@ class StickerViewModel(
     fun createNewPack(
         name: String = "Nuevo Pack",
         publisher: String = "Zinko Stickers",
-        isAnimated: Boolean = false
+        isAnimated: Boolean = false,
+        maxDurationMs: Long = 9600L
     ): Boolean {
         val now = System.currentTimeMillis()
         if (now - lastPackCreationTime < 400L) {
@@ -242,7 +243,8 @@ class StickerViewModel(
             id = UUID.randomUUID().toString(),
             name = trimmedName,
             publisher = trimmedPublisher,
-            isAnimated = isAnimated
+            isAnimated = isAnimated,
+            maxDurationMs = maxDurationMs.coerceIn(1000L, 9600L)
         )
         _uiState.update { state ->
             state.copy(
@@ -352,6 +354,10 @@ class StickerViewModel(
         speedConfig: VideoSpeedConfig = VideoSpeedConfig()
     ) {
         if (uris.isEmpty()) return
+        if (_uiState.value.isProcessing) {
+            _uiState.update { it.copy(warningMessage = "Ya hay un procesamiento en curso. Espera a que termine.") }
+            return
+        }
 
         val activePack = _uiState.value.activePack
         val currentCount = activePack.realCount
@@ -437,7 +443,8 @@ class StickerViewModel(
                         sourceUri = uri,
                         cropParameters = defaultCrop,
                         isAnimated = isAnim,
-                        speedConfig = speedConfig
+                        speedConfig = speedConfig,
+                        packMaxDurationMs = activePack.effectiveMaxDurationMs
                     )
                     if (processed != null) {
                         val baseFile = if (isAnim) {
@@ -491,6 +498,12 @@ class StickerViewModel(
         onSuccess: () -> Unit = {},
         onError: (String) -> Unit = {}
     ) {
+        if (_uiState.value.isProcessing) {
+            val msg = "Ya hay un procesamiento en curso. Espera a que termine."
+            _uiState.update { it.copy(warningMessage = msg) }
+            onError(msg)
+            return
+        }
         val currentPack = _uiState.value.activePack
         val availableSlots = (30 - currentPack.realCount).coerceAtLeast(0)
         if (availableSlots <= 0) {
@@ -532,7 +545,8 @@ class StickerViewModel(
                         sourceUri = Uri.fromFile(mediaResult.file),
                         cropParameters = CropParameters(),
                         isAnimated = willBeAnimated,
-                        speedConfig = speedConfig
+                        speedConfig = speedConfig,
+                        packMaxDurationMs = currentPack.effectiveMaxDurationMs
                     )
                     try { mediaResult.file.delete() } catch (ignored: Exception) {}
                     p
@@ -659,6 +673,12 @@ class StickerViewModel(
     }
 
     fun startEditingSticker(sticker: PackStickerItem) {
+        if (_uiState.value.isProcessing) {
+            _uiState.update {
+                it.copy(warningMessage = "Espera a que termine el procesamiento actual antes de editar otro sticker.")
+            }
+            return
+        }
         _uiState.update {
             it.copy(
                 editingSticker = sticker,
@@ -667,101 +687,128 @@ class StickerViewModel(
         }
     }
 
-    fun saveEditedCrop(context: Context, newCropParameters: CropParameters) {
+    fun saveEditedCrop(
+        context: Context,
+        newCropParameters: CropParameters,
+        speedConfig: VideoSpeedConfig = VideoSpeedConfig()
+    ) {
+        if (_uiState.value.isProcessing) {
+            _uiState.update {
+                it.copy(warningMessage = "Ya hay un guardado o procesamiento en curso.")
+            }
+            return
+        }
         val currentSticker = _uiState.value.editingSticker ?: return
+        val packMaxDurationMs = _uiState.value.activePack.effectiveMaxDurationMs
 
         _uiState.update { it.copy(isProcessing = true, errorMessage = null) }
 
         viewModelScope.launch {
-            val stickersDir = File(context.filesDir, "stickers").apply { if (!exists()) mkdirs() }
+            try {
+                val stickersDir = File(context.filesDir, "stickers").apply { if (!exists()) mkdirs() }
 
-            val sourceUriToUse = if (currentSticker.isAnimated) {
-                val sourceFile = try {
-                    if (currentSticker.sourceUri.scheme == "file" && currentSticker.sourceUri.path != null) {
-                        File(currentSticker.sourceUri.path!!)
-                    } else null
-                } catch (e: Exception) { null }
+                val sourceUriToUse = if (currentSticker.isAnimated) {
+                    val sourceFile = try {
+                        if (currentSticker.sourceUri.scheme == "file" && currentSticker.sourceUri.path != null) {
+                            File(currentSticker.sourceUri.path!!)
+                        } else null
+                    } catch (e: Exception) { null }
 
-                if (sourceFile != null && sourceFile.exists()) {
-                    currentSticker.sourceUri
-                } else {
-                    val canOpen = try {
-                        context.contentResolver.openInputStream(currentSticker.sourceUri)?.use { true } ?: false
-                    } catch (e: Exception) { false }
-
-                    if (canOpen) {
+                    if (sourceFile != null && sourceFile.exists()) {
                         currentSticker.sourceUri
                     } else {
-                        val baseFile = File(stickersDir, "base_${currentSticker.processedSticker.file.name}")
-                        if (!baseFile.exists() && currentSticker.processedSticker.file.exists()) {
-                            try {
-                                currentSticker.processedSticker.file.copyTo(baseFile, overwrite = true)
-                            } catch (ignored: Exception) {}
-                        }
-                        if (baseFile.exists()) {
-                            Uri.fromFile(baseFile)
-                        } else if (currentSticker.processedSticker.file.exists()) {
-                            Uri.fromFile(currentSticker.processedSticker.file)
-                        } else {
+                        val canOpen = try {
+                            context.contentResolver.openInputStream(currentSticker.sourceUri)?.use { true } ?: false
+                        } catch (e: Exception) { false }
+
+                        if (canOpen) {
                             currentSticker.sourceUri
-                        }
-                    }
-                }
-            } else {
-                currentSticker.sourceUri
-            }
-
-            val reprocessed = withContext(Dispatchers.IO) {
-                StickerProcessor.processImage(
-                    context = context,
-                    sourceUri = sourceUriToUse,
-                    cropParameters = newCropParameters,
-                    isAnimated = currentSticker.isAnimated
-                )
-            }
-
-            if (reprocessed != null) {
-                _uiState.update { state ->
-                    val activePack = state.activePack
-                    val updatedStickers = activePack.stickers.map { item ->
-                        if (item.id == currentSticker.id) {
-                            item.copy(
-                                sourceUri = sourceUriToUse,
-                                processedSticker = reprocessed,
-                                cropParams = newCropParameters
-                            )
                         } else {
-                            item
+                            val baseFile = File(stickersDir, "base_${currentSticker.processedSticker.file.name}")
+                            if (!baseFile.exists() && currentSticker.processedSticker.file.exists()) {
+                                try {
+                                    currentSticker.processedSticker.file.copyTo(baseFile, overwrite = true)
+                                } catch (ignored: Exception) {}
+                            }
+                            if (baseFile.exists()) {
+                                Uri.fromFile(baseFile)
+                            } else if (currentSticker.processedSticker.file.exists()) {
+                                Uri.fromFile(currentSticker.processedSticker.file)
+                            } else {
+                                currentSticker.sourceUri
+                            }
                         }
                     }
-                    val updatedPack = activePack.copy(
-                        stickers = updatedStickers,
-                        imageDataVersion = activePack.nextImageDataVersion(),
-                        updatedAt = System.currentTimeMillis()
-                    )
-                    val updatedPacks = state.packs.map { p ->
-                        if (p.id == updatedPack.id) updatedPack else p
-                    }
-                    state.copy(
-                        isProcessing = false,
-                        editingSticker = null,
-                        packs = updatedPacks,
-                        currentScreen = CurrentScreen.PACK_DETAIL
+                } else {
+                    currentSticker.sourceUri
+                }
+
+                val reprocessed = withContext(Dispatchers.IO) {
+                    StickerProcessor.processImage(
+                        context = context,
+                        sourceUri = sourceUriToUse,
+                        cropParameters = newCropParameters,
+                        isAnimated = currentSticker.isAnimated,
+                        speedConfig = speedConfig,
+                        packMaxDurationMs = packMaxDurationMs
                     )
                 }
-                persistCurrentState()
-            } else {
+
+                if (reprocessed != null) {
+                    _uiState.update { state ->
+                        val activePack = state.activePack
+                        val updatedStickers = activePack.stickers.map { item ->
+                            if (item.id == currentSticker.id) {
+                                item.copy(
+                                    sourceUri = sourceUriToUse,
+                                    processedSticker = reprocessed,
+                                    cropParams = newCropParameters
+                                )
+                            } else {
+                                item
+                            }
+                        }
+                        val updatedPack = activePack.copy(
+                            stickers = updatedStickers,
+                            imageDataVersion = activePack.nextImageDataVersion(),
+                            updatedAt = System.currentTimeMillis()
+                        )
+                        val updatedPacks = state.packs.map { p ->
+                            if (p.id == updatedPack.id) updatedPack else p
+                        }
+                        state.copy(
+                            isProcessing = false,
+                            editingSticker = null,
+                            packs = updatedPacks,
+                            currentScreen = CurrentScreen.PACK_DETAIL
+                        )
+                    }
+                    persistCurrentState()
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isProcessing = false,
+                            errorMessage = "Error al actualizar el recorte del sticker."
+                        )
+                    }
+                }
+            } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
                         isProcessing = false,
-                        errorMessage = "Error al actualizar el recorte del sticker."
+                        errorMessage = e.message ?: "Error inesperado al guardar el recorte."
                     )
+                }
+            } finally {
+                if (_uiState.value.isProcessing) {
+                    _uiState.update { it.copy(isProcessing = false) }
                 }
             }
         }
     }
 
     fun cancelEditingSticker() {
+        if (_uiState.value.isProcessing) return
         _uiState.update {
             it.copy(
                 editingSticker = null,
@@ -889,6 +936,10 @@ class StickerViewModel(
         speedConfig: VideoSpeedConfig = VideoSpeedConfig()
     ) {
         if (uris.isEmpty()) return
+        if (_uiState.value.isProcessing) {
+            _uiState.update { it.copy(warningMessage = "Ya hay un procesamiento en curso. Espera a que termine.") }
+            return
+        }
 
         val state = _uiState.value
         val pack = state.packs.firstOrNull { it.id == targetPackId } ?: return
@@ -944,7 +995,8 @@ class StickerViewModel(
                         sourceUri = uri,
                         cropParameters = defaultCrop,
                         isAnimated = isAnim,
-                        speedConfig = speedConfig
+                        speedConfig = speedConfig,
+                        packMaxDurationMs = pack.effectiveMaxDurationMs
                     )
                     if (processed != null) {
                         val baseFile = if (isAnim) {
@@ -1003,6 +1055,12 @@ class StickerViewModel(
         onSuccess: () -> Unit = {},
         onError: (String) -> Unit = {}
     ) {
+        if (_uiState.value.isProcessing) {
+            val msg = "Ya hay un procesamiento en curso. Espera a que termine."
+            _uiState.update { it.copy(warningMessage = msg) }
+            onError(msg)
+            return
+        }
         val state = _uiState.value
         val pack = state.packs.firstOrNull { it.id == targetPackId }
         if (pack == null) {
@@ -1052,7 +1110,8 @@ class StickerViewModel(
                         sourceUri = Uri.fromFile(mediaResult.file),
                         cropParameters = CropParameters(),
                         isAnimated = willBeAnimated,
-                        speedConfig = speedConfig
+                        speedConfig = speedConfig,
+                        packMaxDurationMs = pack.effectiveMaxDurationMs
                     )
                     try { mediaResult.file.delete() } catch (ignored: Exception) {}
                     p

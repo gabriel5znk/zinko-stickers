@@ -38,7 +38,8 @@ object StickerProcessor {
         sourceUri: Uri,
         cropParameters: CropParameters = CropParameters(),
         isAnimated: Boolean = false,
-        speedConfig: VideoSpeedConfig = VideoSpeedConfig()
+        speedConfig: VideoSpeedConfig = VideoSpeedConfig(),
+        packMaxDurationMs: Long = AnimatedWebpEncoder.MAX_WHATSAPP_DURATION_MS
     ): ProcessedSticker? {
         val stickersDir = File(context.filesDir, "stickers").apply {
             if (!exists()) mkdirs()
@@ -53,7 +54,8 @@ object StickerProcessor {
                 sourceUri = sourceUri,
                 outputFile = outputFile,
                 cropParams = cropParameters,
-                speedConfig = speedConfig
+                speedConfig = speedConfig,
+                packMaxDurationMs = packMaxDurationMs
             )
             DiagnosticLogger.log("StickerProcessor", "processAnimatedMedia termino: success=$success, fileExists=${outputFile.exists()}, length=${outputFile.length()}")
             if (success && outputFile.exists() && outputFile.length() > 0) {
@@ -364,10 +366,10 @@ object StickerProcessor {
 
     /**
      * Detecta algoritmicamente el cuadro delimitador (bounding box) de los pixeles no transparentes.
-     * Escanea desde los 4 extremos aplicando un umbral de opacidad (alphaThreshold) para evitar
-     * que margenes residuales o ruido de compresion semi-transparente dejen bordes vacios.
+     * Escanea desde los 4 extremos aplicando un umbral de opacidad (alphaThreshold) y descartando
+     * ruido aislado de compresion semi-transparente para evitar bordes vacios residuales.
      */
-    fun findContentBounds(bitmap: Bitmap, alphaThreshold: Int = 10): Rect {
+    fun findContentBounds(bitmap: Bitmap, alphaThreshold: Int = 24): Rect {
         val width = bitmap.width
         val height = bitmap.height
         if (width <= 0 || height <= 0) return Rect(0, 0, 0, 0)
@@ -377,76 +379,243 @@ object StickerProcessor {
         var left = 0
         var right = width - 1
 
+        val minSignificantPixelsInRow = (width / 100).coerceAtLeast(2)
         val rowPixels = IntArray(width)
 
-        // Escaneo de arriba hacia abajo
-        topLoop@ for (y in 0 until height) {
+        var foundTop = false
+        for (y in 0 until height) {
             bitmap.getPixels(rowPixels, 0, width, 0, y, width, 1)
+            var count = 0
             for (pixel in rowPixels) {
                 if (Color.alpha(pixel) > alphaThreshold) {
-                    top = y
-                    break@topLoop
+                    count++
+                    if (count >= minSignificantPixelsInRow) {
+                        top = y
+                        foundTop = true
+                        break
+                    }
                 }
             }
+            if (foundTop) break
         }
 
-        // Si la imagen entera es transparente
-        if (top == height - 1) {
-            bitmap.getPixels(rowPixels, 0, width, 0, top, width, 1)
-            val hasOpaque = rowPixels.any { Color.alpha(it) > alphaThreshold }
-            if (!hasOpaque) {
-                return Rect(0, 0, width, height)
-            }
+        if (!foundTop) {
+            return Rect(0, 0, width, height)
         }
 
-        // Escaneo de abajo hacia arriba
-        bottomLoop@ for (y in height - 1 downTo top) {
+        var foundBottom = false
+        for (y in height - 1 downTo top) {
             bitmap.getPixels(rowPixels, 0, width, 0, y, width, 1)
+            var count = 0
             for (pixel in rowPixels) {
                 if (Color.alpha(pixel) > alphaThreshold) {
-                    bottom = y
-                    break@bottomLoop
+                    count++
+                    if (count >= minSignificantPixelsInRow) {
+                        bottom = y
+                        foundBottom = true
+                        break
+                    }
                 }
             }
+            if (foundBottom) break
         }
 
-        // Escaneo de columnas en el rango vertical del contenido
         val scanHeight = bottom - top + 1
+        val minSignificantPixelsInCol = (scanHeight / 100).coerceAtLeast(2)
         val colPixels = IntArray(scanHeight)
 
-        // Escaneo de izquierda a derecha
-        leftLoop@ for (x in 0 until width) {
+        for (x in 0 until width) {
             bitmap.getPixels(colPixels, 0, 1, x, top, 1, scanHeight)
+            var count = 0
+            var found = false
             for (pixel in colPixels) {
                 if (Color.alpha(pixel) > alphaThreshold) {
-                    left = x
-                    break@leftLoop
+                    count++
+                    if (count >= minSignificantPixelsInCol) {
+                        left = x
+                        found = true
+                        break
+                    }
                 }
             }
+            if (found) break
         }
 
-        // Escaneo de derecha a izquierda
-        rightLoop@ for (x in width - 1 downTo left) {
+        for (x in width - 1 downTo left) {
             bitmap.getPixels(colPixels, 0, 1, x, top, 1, scanHeight)
+            var count = 0
+            var found = false
             for (pixel in colPixels) {
                 if (Color.alpha(pixel) > alphaThreshold) {
-                    right = x
-                    break@rightLoop
+                    count++
+                    if (count >= minSignificantPixelsInCol) {
+                        right = x
+                        found = true
+                        break
+                    }
                 }
             }
+            if (found) break
         }
 
         return Rect(left, top, (right + 1).coerceAtMost(width), (bottom + 1).coerceAtMost(height))
     }
 
     /**
-     * Transforma un Bitmap fuente a un lienzo 512x512 transparente.
-     * Utiliza minOf (FIT) para preservar bordes transparentes y no cortar imagenes no cuadradas.
+     * Calcula la envolvente combinada de contenido util a traves de multiples fotogramas.
      */
-    fun processBitmap(
+    fun findUnionContentBounds(frames: List<Bitmap>, alphaThreshold: Int = 24): Rect? {
+        if (frames.isEmpty()) return null
+        val sampleIndices = listOf(0, frames.size / 2, frames.size - 1).distinct()
+        var unionRect: Rect? = null
+        for (idx in sampleIndices) {
+            val rect = findContentBounds(frames[idx], alphaThreshold)
+            if (rect.width() > 0 && rect.height() > 0) {
+                unionRect = if (unionRect == null) Rect(rect) else Rect(
+                    minOf(unionRect.left, rect.left),
+                    minOf(unionRect.top, rect.top),
+                    maxOf(unionRect.right, rect.right),
+                    maxOf(unionRect.bottom, rect.bottom)
+                )
+            }
+        }
+        return unionRect
+    }
+
+    /**
+     * Eliminacion nativa y rapida de fondo conectada a los bordes (flood-fill BFS).
+     * Ideal para fondos solidos o uniformes con suavizado leve de 1px en el contorno.
+     */
+    fun removeBackgroundFloodFill(source: Bitmap, tolerance: Int = 32): Bitmap {
+        val w = source.width
+        val h = source.height
+        if (w <= 2 || h <= 2) return source.copy(Bitmap.Config.ARGB_8888, true)
+
+        val pixels = IntArray(w * h)
+        source.getPixels(pixels, 0, w, 0, 0, w, h)
+
+        val visited = BooleanArray(w * h)
+        val queue = IntArray(w * h)
+        var head = 0
+        var tail = 0
+
+        fun colorDistance(c1: Int, c2: Int): Int {
+            val dr = kotlin.math.abs(Color.red(c1) - Color.red(c2))
+            val dg = kotlin.math.abs(Color.green(c1) - Color.green(c2))
+            val db = kotlin.math.abs(Color.blue(c1) - Color.blue(c2))
+            return maxOf(dr, dg, db)
+        }
+
+        // Sembrar desde todo el perimetro exterior
+        val seedColors = mutableListOf<Int>()
+        for (x in 0 until w) {
+            val topIdx = x
+            val botIdx = (h - 1) * w + x
+            if (Color.alpha(pixels[topIdx]) > 10) seedColors.add(pixels[topIdx])
+            if (Color.alpha(pixels[botIdx]) > 10) seedColors.add(pixels[botIdx])
+        }
+        for (y in 0 until h) {
+            val leftIdx = y * w
+            val rightIdx = y * w + (w - 1)
+            if (Color.alpha(pixels[leftIdx]) > 10) seedColors.add(pixels[leftIdx])
+            if (Color.alpha(pixels[rightIdx]) > 10) seedColors.add(pixels[rightIdx])
+        }
+
+        if (seedColors.isEmpty()) {
+            return source.copy(Bitmap.Config.ARGB_8888, true)
+        }
+
+        // Color de referencia promedio del borde
+        var sumR = 0L
+        var sumG = 0L
+        var sumB = 0L
+        for (c in seedColors) {
+            sumR += Color.red(c)
+            sumG += Color.green(c)
+            sumB += Color.blue(c)
+        }
+        val avgSeed = Color.rgb(
+            (sumR / seedColors.size).toInt(),
+            (sumG / seedColors.size).toInt(),
+            (sumB / seedColors.size).toInt()
+        )
+
+        fun tryEnqueue(idx: Int) {
+            if (visited[idx]) return
+            val c = pixels[idx]
+            if (Color.alpha(c) <= 10 || colorDistance(c, avgSeed) <= tolerance) {
+                visited[idx] = true
+                queue[tail++] = idx
+            }
+        }
+
+        for (x in 0 until w) {
+            tryEnqueue(x)
+            tryEnqueue((h - 1) * w + x)
+        }
+        for (y in 1 until h - 1) {
+            tryEnqueue(y * w)
+            tryEnqueue(y * w + (w - 1))
+        }
+
+        while (head < tail) {
+            val idx = queue[head++]
+            val x = idx % w
+            val y = idx / w
+            pixels[idx] = Color.TRANSPARENT
+
+            if (x > 0) tryEnqueue(idx - 1)
+            if (x < w - 1) tryEnqueue(idx + 1)
+            if (y > 0) tryEnqueue(idx - w)
+            if (y < h - 1) tryEnqueue(idx + w)
+        }
+
+        // Suavizado ligero en el borde de 1px adyacente al area removida
+        val softTolerance = (tolerance * 1.35f).toInt()
+        for (y in 1 until h - 1) {
+            for (x in 1 until w - 1) {
+                val idx = y * w + x
+                if (!visited[idx] && Color.alpha(pixels[idx]) > 0) {
+                    val touchesBg = visited[idx - 1] || visited[idx + 1] || visited[idx - w] || visited[idx + w]
+                    if (touchesBg) {
+                        val dist = colorDistance(pixels[idx], avgSeed)
+                        if (dist <= softTolerance) {
+                            val newAlpha = ((dist.toFloat() / softTolerance.coerceAtLeast(1)) * Color.alpha(pixels[idx])).toInt().coerceIn(0, 255)
+                            val c = pixels[idx]
+                            pixels[idx] = Color.argb(newAlpha, Color.red(c), Color.green(c), Color.blue(c))
+                        }
+                    }
+                }
+            }
+        }
+
+        return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    /**
+     * Renderiza cualquier Bitmap (estatico o fotograma animado) sobre un lienzo 512x512 transparente
+     * aplicando recorte manual X/Y proporcional centrado, escala, rotacion y desplazamiento.
+     */
+    fun renderFrameToStickerCanvas(
         sourceBitmap: Bitmap,
         cropParameters: CropParameters
-    ): Pair<Bitmap, ByteArray> {
+    ): Bitmap {
+        var workingBitmap = sourceBitmap
+        var croppedTemp: Bitmap? = null
+
+        if (cropParameters.hasManualRectCrop) {
+            val l = (cropParameters.cropLeft.coerceIn(0f, 0.95f) * sourceBitmap.width).toInt()
+            val t = (cropParameters.cropTop.coerceIn(0f, 0.95f) * sourceBitmap.height).toInt()
+            val r = (cropParameters.cropRight.coerceIn(0.05f, 1f) * sourceBitmap.width).toInt()
+            val b = (cropParameters.cropBottom.coerceIn(0.05f, 1f) * sourceBitmap.height).toInt()
+            val cropW = (r - l).coerceAtLeast(1)
+            val cropH = (b - t).coerceAtLeast(1)
+            if (l + cropW <= sourceBitmap.width && t + cropH <= sourceBitmap.height) {
+                croppedTemp = Bitmap.createBitmap(sourceBitmap, l, t, cropW, cropH)
+                workingBitmap = croppedTemp
+            }
+        }
+
         val outputBitmap = Bitmap.createBitmap(
             TARGET_SIZE_PX,
             TARGET_SIZE_PX,
@@ -455,11 +624,9 @@ object StickerProcessor {
         val canvas = Canvas(outputBitmap)
 
         val matrix = Matrix()
-        val srcW = sourceBitmap.width.toFloat()
-        val srcH = sourceBitmap.height.toFloat()
+        val srcW = workingBitmap.width.toFloat()
+        val srcH = workingBitmap.height.toFloat()
 
-        // Escala base: Ajuste completo (FIT) dentro del cuadro 512x512
-        // Permite bordes transparentes arriba/abajo o laterales si la imagen no es 1:1
         val baseScale = minOf(TARGET_SIZE_PX / srcW, TARGET_SIZE_PX / srcH)
         val effectiveScale = baseScale * cropParameters.scale
 
@@ -471,23 +638,40 @@ object StickerProcessor {
         val tx = cropParameters.offsetX * scaleRatio
         val ty = cropParameters.offsetY * scaleRatio
 
-        // 1. Trasladar origen al centro de la imagen fuente
         matrix.postTranslate(-srcW / 2f, -srcH / 2f)
-        // 2. Aplicar escala efectiva
         matrix.postScale(effectiveScale, effectiveScale)
-        // 3. Aplicar rotacion alrededor del centro
         if (cropParameters.rotationDegrees != 0f) {
             matrix.postRotate(cropParameters.rotationDegrees)
         }
-        // 4. Trasladar al centro del lienzo 512x512 mas el desplazamiento del usuario
         matrix.postTranslate(TARGET_SIZE_PX / 2f + tx, TARGET_SIZE_PX / 2f + ty)
 
         val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-        canvas.drawBitmap(sourceBitmap, matrix, paint)
+        canvas.drawBitmap(workingBitmap, matrix, paint)
 
-        // Compresion adaptativa WebP
+        croppedTemp?.recycle()
+        return outputBitmap
+    }
+
+    /**
+     * Transforma un Bitmap fuente a un lienzo 512x512 transparente.
+     * Utiliza minOf (FIT) para preservar bordes transparentes y no cortar imagenes no cuadradas.
+     */
+    fun processBitmap(
+        sourceBitmap: Bitmap,
+        cropParameters: CropParameters
+    ): Pair<Bitmap, ByteArray> {
+        var bgRemovedTemp: Bitmap? = null
+        val inputBitmap = if (cropParameters.removeBackground) {
+            bgRemovedTemp = removeBackgroundFloodFill(sourceBitmap, cropParameters.bgRemovalTolerance)
+            bgRemovedTemp
+        } else {
+            sourceBitmap
+        }
+
+        val outputBitmap = renderFrameToStickerCanvas(inputBitmap, cropParameters)
+        bgRemovedTemp?.recycle()
+
         val webpBytes = compressToWebpUnderLimit(outputBitmap, SAFETY_MARGIN_BYTES)
-
         return Pair(outputBitmap, webpBytes)
     }
 

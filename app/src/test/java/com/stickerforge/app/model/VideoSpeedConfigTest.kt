@@ -24,8 +24,28 @@ class VideoSpeedConfigTest {
         val configOverMax = VideoSpeedConfig(VideoDurationMode.CUSTOM_SPEED, 5.0f)
         assertEquals(3.0f, configOverMax.calculateEffectiveMultiplier(10000L), 0.001f)
 
-        val configUnderMin = VideoSpeedConfig(VideoDurationMode.CUSTOM_SPEED, 0.5f)
-        assertEquals(1.0f, configUnderMin.calculateEffectiveMultiplier(10000L), 0.001f)
+        val configSlowMo = VideoSpeedConfig(VideoDurationMode.CUSTOM_SPEED, 0.5f)
+        assertEquals(0.5f, configSlowMo.calculateEffectiveMultiplier(10000L), 0.001f)
+
+        val configUnderMin = VideoSpeedConfig(VideoDurationMode.CUSTOM_SPEED, 0.1f)
+        assertEquals(0.5f, configUnderMin.calculateEffectiveMultiplier(10000L), 0.001f)
+    }
+
+    @Test
+    fun testCustomPackMaxDurationAndSourceTimeConversion() {
+        val configHalf = VideoSpeedConfig(VideoDurationMode.CUSTOM_SPEED, 0.5f)
+        assertEquals(4.8f, configHalf.sourceDurationSecondsFor(9600L), 0.01f)
+
+        val configDoubleShort = VideoSpeedConfig(
+            mode = VideoDurationMode.CUSTOM_SPEED,
+            speedMultiplier = 2.0f,
+            targetDurationMs = 3000L
+        )
+        assertEquals(3000L, configDoubleShort.effectiveMaxOutputMs(5000L))
+        assertEquals(6.0f, configDoubleShort.sourceDurationSecondsFor(5000L), 0.01f)
+
+        val configFitCustomPack = VideoSpeedConfig(VideoDurationMode.FIT_FULL_VIDEO)
+        assertEquals(2.0f, configFitCustomPack.calculateEffectiveMultiplier(10000L, 5000L), 0.001f)
     }
 
     @Test

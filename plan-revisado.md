@@ -1,202 +1,182 @@
-# Plan revisado — Sistema de Control de Versiones, Changelog por Release y Skill de Seguimiento (Zinko Stickers)
-> Generado a partir de solicitud directa del usuario el 2026-11-26. Fuente: requerimientos expresados en conversación.
+# Plan revisado — Mejoras Avanzadas de Animacion, Recorte, Fondo y Concurrencia (Zinko Stickers)
+> Generado a partir de solicitud directa del usuario el 2026-11-26. Fuente: requerimientos expresados en conversacion.
 > Suposiciones hechas:
-> - El repositorio usa GitHub Releases (`Zinko5/zinko-stickers`) como fuente de verdad para las actualizaciones in-app mediante `AppUpdateManager`.
-> - La aplicación compara el `tag_name` de GitHub Releases (formato semántico `vX.Y.Z` o `X.Y.Z`) contra `BuildConfig.VERSION_NAME` definido en `app/build.gradle.kts`.
-> - Actualmente `app/build.gradle.kts` tiene `versionCode = 4` y `versionName = "1.3.0"`, pero no se ha verificado en GitHub si el tag `v1.3.0` ya fue publicado o sigue pendiente.
-> - El agente tiene prohibido ejecutar comandos Git directamente; cualquier creación de tags o commits de release debe entregarse al usuario como comando manual.
+> - Los stickers animados de WhatsApp tienen un limite maximo estricto de 9.6 segundos en la app (< 10s oficial) y 500 KB (margen seguro < 485 KB).
+> - El proyecto mantiene la restriccion tecnica de evitar librerias externas de edicion de imagen no auditadas salvo aprobacion explicita.
+> - El plan cubre la version en curso `v1.4.0` (`UNRELEASED`) o la siguiente release segun decida el usuario al implementar.
 
 ## Resumen ejecutivo
-- Puntos viables: 4
+- Puntos viables: 3
 - Puntos con matices: 3
-- Puntos que requieren decisión previa: 0 (todas resueltas con el usuario)
+- Puntos que requieren decisión previa: 0 (todas confirmadas con el usuario)
 - Puntos imposibles/reemplazados: 0
-- Orden de implementación sugerido: Fase 1 (Definir estructura de `releases/` y estado inicial) -> Fase 2 (Crear la skill en `.agents/skills/release-tracker/`) -> Fase 3 (Integrar regla always-on en `.agents/rules/` y enlace con `memory-bank/`)
+- Orden de implementación sugerido: Fase 1 (Bloqueo de concurrencia y correccion del crop automatico) -> Fase 2 (Duracion personalizada por pack + slider de velocidad 0.5x-3.0x y boton en URL) -> Fase 3 (Recorte manual en ejes X/Y) -> Fase 4 (Eliminacion opcional de fondo)
 
 ## Decisiones confirmadas
-1. **Estado actual de la versión 1.3.0**: Confirmado por el usuario que `v1.3.0` (`versionCode 4`) ya fue publicada en GitHub Releases. Quedará registrada como `RELEASED` (última release lanzada), sin archivo `UNRELEASED` activo hasta que inicie el primer cambio de la siguiente versión (`v1.3.1` o `v1.4.0`, `versionCode 5`).
-2. **Momento de incremento de versión en código**: Se decide incrementar `versionName` y `versionCode` en `app/build.gradle.kts` **al iniciar** el primer cambio de una nueva release `UNRELEASED`. Motivo: mantiene congruencia continua entre código y `releases/`, evita que compilaciones de desarrollo compartan `versionCode` o `versionName` con la release ya publicada, y evita que `AppUpdateManager` confunda builds en desarrollo con la última release de GitHub.
-3. **Mecanismo de activación en cada tarea**: Confirmado crear una regla breve `alwaysApply: true` en `.agents/rules/` que obligue a consultar y aplicar la skill `release-tracker` en cada tarea que modifique la app.
-4. **Nombres de carpeta y skill**: Confirmado el directorio `releases/` en la raíz del proyecto y la skill `.agents/skills/release-tracker/`.
+1. **Estrategia para eliminar fondo (Ficha 3)**: Se implementara mediante algoritmo 100% nativo y rapido basado en deteccion de color desde los bordes (flood-fill / tolerancia sin dependencias externas), aplicado inicialmente **solo a stickers estaticos**.
+2. **Encuadre tras recorte manual X/Y (Ficha 5)**: Al recortar de forma independiente los ejes X e Y formando un rectangulo no cuadrado, el contenido recortado se centrara automaticamente en el lienzo 512x512 manteniendo su proporcion con bordes transparentes (sin deformar).
+3. **Fuente para editar velocidad en stickers ya creados (Ficha 2)**: Confirmado aplicar la edicion de velocidad (`0.5x` a `3.0x`) sobre la copia base animada conservada localmente.
 
 ---
 
 ## Fichas
 
-## 1. Estructura del directorio de releases y archivo índice de estado
+## 1. Duracion maxima personalizada al crear un paquete animado (< 9.6s)
 
 **Estado original**: `[viable]`
-**Contexto**: Actualmente los cambios de cada versión están dispersos en `memory-bank/activeContext.md`, `memory-bank/progress.md` y archivos de especificaciones, sin un lugar único que indique qué release ya salió y cuál está en curso.
-**Objetivo**: Contar con un directorio dedicado en la raíz del repositorio que centralice el historial por versión y muestre de un vistazo la última release publicada y la release pendiente.
+**Contexto**: Actualmente todo paquete animado usa de forma fija el techo global de 9.6 segundos (`MAX_WHATSAPP_DURATION_MS`) definido en `AnimatedWebpEncoder`, sin permitir configurar un limite menor por paquete al momento de crearlo.
+**Objetivo**: Permitir fijar opcionalmente una duracion maxima personalizada menor a 9.6 segundos al crear un paquete animado, garantizando el cumplimiento de las normas de WhatsApp.
 **Comportamiento esperado**:
-- Existe un directorio `releases/` en la raíz del proyecto.
-- Dentro existe un archivo índice (por ejemplo, `releases/README.md`) que indica explícitamente dos datos en su cabecera: la última versión publicada en GitHub Releases y la versión actualmente en desarrollo (pendiente de lanzamiento), junto con el `versionCode` correspondiente.
-- Cada versión tiene su propio archivo individual nombrado de forma uniforme (por ejemplo, `v1.2.0.md`, `v1.3.0.md`).
-- No debe existir más de una versión en estado pendiente/en desarrollo al mismo tiempo.
+- En el dialogo de creacion de paquete, cuando se selecciona tipo "Animado", aparece una seccion plegada o secundaria de "Opciones avanzadas" con un control para fijar la duracion maxima del paquete (por ejemplo entre 1.0s y 9.6s, con 9.6s como valor por defecto).
+- El limite configurado se persiste en el modelo del paquete y en el repositorio local.
+- Todos los stickers animados que se agreguen o editen en ese paquete respetan el limite configurado sin superar nunca los 9.6s ni los 485 KB de WhatsApp, ni bajar del minimo valido de animacion (>= 500 ms y >= 2 fotogramas).
 **Restricciones y decisiones tomadas**:
-- Se elige un archivo por release en lugar de un único `CHANGELOG.md` monolítico porque el usuario pidió explícitamente un directorio por release con su estado individual, lo que además facilita copiar el contenido exacto de una versión hacia GitHub Releases.
-- Se prohíbe el uso de emojis en estos archivos Markdown para cumplir las reglas globales del proyecto.
+- El rango permitido debe acotarse estrictamente entre 1.0s y 9.6s para cumplir la especificacion de WhatsApp (al menos 2 cuadros y duracion menor a 10 segundos).
+- Los paquetes creados sin tocar opciones avanzadas conservan 9.6s por defecto.
 **Comprobaciones previas**:
-- Confirmar la decisión pendiente sobre el estado real de `v1.3.0`.
+- Verificar en `StickerPackRepository` y `StickerPackBackupManager` que la nueva propiedad tenga valor por defecto de 9600 ms para compatibilidad hacia atras con paquetes existentes y respaldos `.zip`.
 **Riesgos y mitigaciones**:
-- Desincronización entre el archivo índice y los archivos individuales -> La skill obligará a actualizar el índice únicamente al iniciar o cerrar una release, manteniendo la regla de una sola release activa.
-**Dependencias**: Ninguna (es la base de las fichas siguientes).
+- Paquetes con duracion maxima muy corta (ej. 1s) podrian generar pocos cuadros si el FPS es bajo -> Mantener la curva de hasta 15 FPS para clips cortos (<= 2.5s) asegurando fluidez.
+**Dependencias**: Ninguna (desbloquea el calculo proporcional de la Ficha 2).
 **Criterios de aceptación**:
-- [ ] Existe el directorio `releases/` con un archivo índice claro.
-- [ ] El índice distingue inequívocamente la última versión lanzada de la versión pendiente.
-- [ ] Cada archivo de release sigue una convención de nombres consistente (`vX.Y.Z.md`).
+- [ ] Al crear un paquete animado se puede desplegar una opcion avanzada para fijar duracion maxima entre 1.0s y 9.6s.
+- [ ] El valor se guarda y restaura al cerrar y reabrir la app.
+- [ ] Los stickers generados dentro de ese paquete no superan la duracion maxima elegida y cumplen los requisitos de WhatsApp (< 500 KB, >= 2 fotogramas).
 
 ---
 
-## 2. Plantilla estándar de archivo por release orientada a GitHub Releases
+## 2. Control de velocidad con slider (0.5x - 3.0x), boton dedicado en URL y conversion de tiempos
+
+**Estado original**: `[viable con matices]`
+**Contexto**: Hoy los controles de velocidad solo existen en dialogos de importacion con chips fijos (1.0x a 3.0x), no permiten ralentizar por debajo de 1.0x, no permiten elegir una duracion objetivo menor a 9.6s, ocupan demasiado espacio en el dialogo "Importar desde enlace" y no estan disponibles al editar un sticker animado existente.
+**Objetivo**: Unificar y mejorar el selector de velocidad y duracion con un slider de 0.5x a 3.0x, botones rapidos, conversion clara entre tiempo original y tiempo del sticker resultante, acceso mediante boton en "Importar desde enlace" y disponibilidad durante la edicion de stickers animados.
+**Comportamiento esperado**:
+- El selector de velocidad incluye un slider continuo restringido estrictamente al rango `0.5x` a `3.0x` junto a los botones rapidos comunes (`0.5x`, `1.0x`, `1.5x`, `2.0x`, `3.0x`).
+- Permite configurar tambien la duracion objetivo del sticker resultante (hasta el maximo del paquete, por defecto 9.6s, pudiendo ser menor).
+- Muestra en tiempo real la conversion matematica clara: duracion del sticker resultante, duracion equivalente que tomara del video o GIF original (por ejemplo, 9.6s a `0.5x` toma `4.8s` del original; a `2.0x` toma `19.2s`; a `3.0x` toma `28.8s`) y proporcion de velocidad.
+- En el dialogo "Importar desde enlace", se retiran las opciones expandidas de velocidad y en su lugar aparece un boton **"Ajustes de velocidad"** en la parte inferior; al pulsarlo se abre el modal con el slider, presets y conversiones.
+- En la edicion de stickers animados (`CropScreen`), se habilita este mismo selector de velocidad para poder reajustar la velocidad del sticker animado.
+- En `AnimatedWebpEncoder`, el muestreo y la duracion por fotograma soportan factores `< 1.0x` (ralentizacion hasta `0.5x`) respetando la cadencia fluida y el limite de 70 fotogramas y < 485 KB.
+**Restricciones y decisiones tomadas**:
+- El slider queda acotado estrictamente entre `0.5` y `3.0`.
+- Al usar velocidad `0.5x`, los datos tomados del video original son la mitad de la duracion final del sticker, por lo que no requiere ampliar el limite de descarga rapida en YouTube.
+**Comprobaciones previas**:
+- Revisar en `AnimatedWebpEncoder` que las validaciones de `speedMultiplier` actualmente acotadas a `1.0f..3.0f` pasen a aceptar `0.5f..3.0f` tanto en decodificacion por `MediaCodec` como en `MediaMetadataRetriever` y en GIF/WebP animado.
+**Riesgos y mitigaciones**:
+- Ralentizar a `0.5x` reduce a la mitad la cantidad de cuadros originales disponibles por segundo -> Interpolar o distribuir la cadencia de cuadros sin caer por debajo de los limites fluidos ni superar 9.6s.
+**Dependencias**: Depende de la Ficha 1 (para tomar el tope maximo del paquete) y de la Decision pendiente 3.
+**Criterios de aceptación**:
+- [ ] El slider de velocidad va exclusivamente de `0.5` a `3.0` y coexiste con los botones rapidos (`0.5x`, `1.0x`, `2.0x`, `3.0x`).
+- [ ] Se muestra la conversion en segundos entre el tiempo tomado del original, la velocidad y la duracion resultante del sticker (permitiendo duraciones menores al maximo).
+- [ ] En "Importar desde enlace" solo aparece el boton "Ajustes de velocidad" que abre la configuracion al pulsarlo.
+- [ ] Al editar un sticker animado se puede ajustar su velocidad y guardar el resultado correctamente.
+
+---
+
+## 3. Opcion simple y rapida de eliminar fondo en stickers (desactivada por defecto)
+
+**Estado original**: `[viable con matices]`
+**Contexto**: Actualmente los stickers respetan la transparencia existente de la imagen o video de origen, pero no existe ninguna herramienta dentro de la app para quitar el fondo a una imagen con fondo opaco.
+**Objetivo**: Ofrecer una opcion manual, simple y rapida para eliminar el fondo de un sticker cuando el usuario lo solicite, manteniendo el comportamiento actual intacto por defecto.
+**Comportamiento esperado**:
+- La eliminacion de fondo esta desactivada por defecto al importar o abrir el editor.
+- Dentro de la pantalla de edicion/recorte existe una accion clara (por ejemplo, un boton o interruptor "Quitar fondo") que procesa la eliminacion de fondo bajo demanda.
+- Si el resultado no convence al usuario, puede deshacer/restablecer antes de guardar.
+**Restricciones y decisiones tomadas**:
+- Sujeta a la Decision pendiente 1 (algoritmo nativo rapido de bordes/tolerancia vs ML Kit Subject Segmentation y alcance estatico vs animado).
+- En caso de requerir dependencia externa (ML Kit), debera validarse previamente mediante la skill `scan_dependencies`.
+**Comprobaciones previas**:
+- Confirmar la Decision pendiente 1 con el usuario antes de iniciar la implementacion.
+**Riesgos y mitigaciones**:
+- Un algoritmo simple de bordes puede fallar en fondos con mucho ruido o gradientes -> Incluir un control minimo de tolerancia o opcion clara de deshacer si se opta por la via nativa; o usar segmentacion de sujeto si se aprueba ML Kit.
+- Procesar eliminacion de fondo frame por frame en stickers animados puede ser lento -> Limitar inicialmente a estaticos o advertir tiempo si se aplica a animados.
+**Dependencias**: Bloqueada por la Decision pendiente 1.
+**Criterios de aceptación**:
+- [ ] Por defecto ningun sticker sufre eliminacion automatica de fondo.
+- [ ] El usuario puede activar la eliminacion de fondo de forma simple y rapida desde la edicion y previsualizar el resultado con transparencia.
+- [ ] Existe forma de revertir el cambio antes de guardar.
+
+---
+
+## 4. Prevencion de operaciones concurrentes conflictivas (importacion y recorte)
 
 **Estado original**: `[viable]`
-**Contexto**: `AppUpdateManager` lee el campo `body` de la API de GitHub Releases y lo muestra directamente al usuario dentro de `AppUpdateDialog` en la app Android.
-**Objetivo**: Estandarizar el contenido de cada archivo `releases/vX.Y.Z.md` para que sirva tanto como registro técnico interno como descripción lista para publicar en GitHub Releases.
+**Contexto**: En la inspeccion actual del codigo (`StickerViewModel`), `isProcessing`, `editingSticker` y `packs` comparten un estado unico sin bloqueo mutuo. Si el usuario lanza una descarga/importacion por URL y al mismo tiempo abre el recorte de otro sticker (o dispara varios recortes/guardados seguidos), ambas corrutinas compiten por `isProcessing`, pueden cerrar o sobrescribir el indicador de progreso de la otra y producen condiciones de carrera al guardar `packs_metadata.json`.
+**Objetivo**: Diagnosticar y prevenir que el usuario pueda ejecutar operaciones de procesamiento simultaneo incompatibles (importar URL/medios mientras recorta o recortar multiples stickers a la vez).
 **Comportamiento esperado**:
-- Cada archivo de release incluye una cabecera de metadatos breve: versión (`vX.Y.Z`), `versionCode` entero, estado (`UNRELEASED` o `RELEASED`) y fecha de publicación (o "Pendiente").
-- El cuerpo del documento separa claramente las secciones pensadas para el usuario final y notas de release (Novedades, Mejoras, Correcciones) de una sección breve de notas técnicas o verificación si hace falta.
-- Al publicar en GitHub Releases, el texto de las secciones de usuario puede copiarse directamente sin necesidad de reescribirlo.
-- No se incluyen detalles internos irrelevantes para el usuario final dentro de la sección pública de notas de la release.
+- Mientras haya una operacion de procesamiento activa (`isProcessing == true`, ya sea descarga por URL, importacion de galeria o guardado de recorte), se bloquea el inicio de otra operacion conflictiva:
+  - No se puede abrir la pantalla de recorte de otro sticker ni guardar un segundo recorte mientras hay un procesamiento en curso.
+  - No se pueden lanzar nuevas importaciones de URL, galeria o medios compartidos mientras ya hay una tarea procesando, mostrando un aviso claro si se intenta.
+- Los botones de accion que disparan procesamiento muestran estado deshabilitado o indicador de ocupado de forma consistente en `PackDetailScreen`, `CropScreen` y `MainActivity`.
+- En el ViewModel, las funciones de entrada (`startEditingSticker`, `saveEditedCrop`, `addUrlMediaToPack`, `addImagesToPack`) validan internamente que no haya otro procesamiento activo antes de lanzar una nueva corrutina.
 **Restricciones y decisiones tomadas**:
-- Se evita incluir metadatos pesados o formatos propietarios; Markdown estándar compatible con GitHub Flavored Markdown y con el visor de texto de `AppUpdateDialog`.
+- Se prefiere bloqueo preventivo limpio con retroalimentacion visual clara antes que colas complejas en segundo plano, reduciendo riesgo de corrupcion de archivos o saturacion de memoria (`MediaCodec` / bitmaps 512x512).
 **Comprobaciones previas**:
-- Revisar cómo renderiza `AppUpdateDialog` el texto de `releaseNotes` para asegurar que el formato elegido se lea bien en móvil (listas simples, sin tablas anchas en la sección pública).
+- Revisar todos los puntos de entrada que llaman a `startEditingSticker`, `saveEditedCrop`, `addUrlMediaToPack`, `addImagesToPack` y `addImagesToActivePack` (incluyendo `PackPreviewScreen` y `MainActivity`).
 **Riesgos y mitigaciones**:
-- Notas demasiado técnicas o extensas que se vean mal en la pantalla del diálogo in-app -> Separar en la plantilla las secciones orientadas al usuario (listas cortas y claras) de las notas internas de desarrollo.
-**Dependencias**: Depende de la Ficha 1.
+- Si una tarea falla con excepcion no controlada y no resetea `isProcessing = false`, la app quedaria bloqueada -> Asegurar bloques `try/finally` en todas las corrutinas de procesamiento del ViewModel.
+**Dependencias**: Ninguna (conviene implementarla en la primera fase).
 **Criterios de aceptación**:
-- [ ] Existe una plantilla definida (dentro de los recursos de la skill) con metadatos de estado, `versionCode`, secciones públicas y notas técnicas.
-- [ ] El formato de las secciones públicas es limpio, sin emojis y apto para mostrarse en `AppUpdateDialog`.
+- [ ] Es imposible iniciar la edicion/recorte de un sticker mientras se esta procesando una URL u otro sticker.
+- [ ] Es imposible disparar dos guardados de recorte o dos importaciones pesadas simultaneamente.
+- [ ] Ante cualquier error en una tarea, `isProcessing` vuelve siempre a `false` evitando bloqueos permanentes.
 
 ---
 
-## 3. Registro inicial del historial reciente y estado base
+## 5. Recorte manual independiente en ejes X e Y (ademas del zoom)
 
 **Estado original**: `[viable con matices]`
-**Contexto**: El proyecto ya cuenta con historial documentado en `memory-bank/` para versiones previas (`v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.3.0`).
-**Objetivo**: Poblar el directorio `releases/` con el estado base del proyecto sin duplicar trabajo innecesario ni inventar información.
+**Contexto**: Actualmente `CropParameters` y `CropScreen` solo permiten escalado uniforme (`scale`), desplazamiento (`offsetX`, `offsetY`) y rotacion (`rotationDegrees`). Si una imagen o video tiene elementos no deseados solo en los laterales (eje X) o solo arriba/abajo (eje Y), el usuario no puede recortarlos sin hacer zoom uniforme sobre toda la imagen.
+**Objetivo**: Permitir recortes manuales independientes en los ejes X e Y (recorte rectangular exacto), manteniendo ademas el modo actual de zoom, desplazamiento y rotacion.
 **Comportamiento esperado**:
-- Se crean los archivos de las releases pasadas relevantes ya documentadas en `memory-bank/` (al menos `v1.2.0.md` y `v1.3.0.md`, o desde `v1.0.0.md` si se reconstruye brevemente desde el Memory Bank) marcadas como `RELEASED` si ya fueron publicadas.
-- Si `v1.3.0` sigue pendiente de lanzamiento, su archivo queda marcado como `UNRELEASED` con los cambios ya listados en `activeContext.md`. Si ya salió, se marca `RELEASED` y se deja preparado o definido cuándo se abre la siguiente versión.
-- No se inventan fechas ni cambios que no figuren en los archivos del repositorio.
+- En `CropScreen`, el usuario puede usar tanto el zoom/paneo/rotacion tradicional como un modo o controles de **Recorte exacto (X / Y)** (por ejemplo, bordes arrastrables o controles horizontales/verticales independientes para recortar izquierda/derecha y arriba/abajo).
+- Los limites del recorte X/Y se almacenan en `CropParameters` (con valores por defecto equivalentes a sin recorte para compatibilidad retroactiva) y se persisten en `StickerPackRepository`.
+- Tanto `StickerProcessor` (estaticos) como `AnimatedWebpEncoder` (animados) aplican el recorte exacto en X/Y sobre el origen antes de generar el lienzo final 512x512.
+- La vista previa en `CropScreen` refleja en tiempo real exactamente que zona queda recortada y que zona se descarta.
 **Restricciones y decisiones tomadas**:
-- Los archivos marcados como `RELEASED` quedan congelados tras esta inicialización; nunca se editan al trabajar en tareas futuras.
+- Sujeta a confirmacion de la Decision pendiente 2 sobre el encuadre resultante en el lienzo 512x512 (centrado con transparencia manteniendo proporcion).
+- Debe funcionar de forma no destructiva tanto para stickers estaticos como animados.
 **Comprobaciones previas**:
-- Recibir confirmación del usuario sobre si `v1.3.0` ya está publicada en GitHub Releases y cuál es el historial mínimo deseado hacia atrás.
+- Verificar la serializacion de `crop_params` en `StickerPackRepository` y `StickerPackBackupManager` para mantener compatibilidad con respaldos antiguos.
 **Riesgos y mitigaciones**:
-- Ambigüedad sobre si `v1.3.0` ya tiene tag en GitHub -> Bloqueado hasta confirmar con el usuario en las decisiones pendientes.
-**Dependencias**: Depende de las Fichas 1 y 2, y de la Decisión pendiente 1.
+- Conflicto de gestos tactiles entre `detectTransformGestures` (zoom/paneo) y el arrastre de bordes de recorte -> Separar claramente el modo de interaccion (conmutador "Mover/Zoom" vs "Recortar X/Y") o manejar areas de arrastre dedicadas en los bordes del marco de recorte.
+**Dependencias**: Depende de la Decision pendiente 2 y se recomienda coordinar con la Ficha 6 (ambas tocan `CropScreen` y `CropParameters`).
 **Criterios de aceptación**:
-- [ ] El archivo índice refleja con exactitud la última release lanzada y la versión actual en curso.
-- [ ] Los archivos de versiones ya publicadas están marcados como `RELEASED` y no contienen tareas pendientes.
+- [ ] El usuario puede recortar independientemente los margenes izquierdo/derecho (eje X) y superior/inferior (eje Y), ademas de seguir pudiendo hacer zoom y rotar.
+- [ ] El recorte guardado coincide visualmente con la vista previa tanto en stickers estaticos como en animados.
+- [ ] Los stickers existentes sin recorte X/Y siguen cargando y editandose sin errores.
 
 ---
 
-## 4. Creación de la skill de seguimiento de releases y documentación continua
-
-**Estado original**: `[viable con matices]`
-**Contexto**: El usuario solicita una skill que garantice que en cada tarea realizada se documenten los cambios en la release aún no lanzada, manteniendo un sistema limpio a largo plazo.
-**Objetivo**: Crear la skill en `.agents/skills/<nombre>/SKILL.md` con instrucciones claras, concisas y verificables para documentar cambios únicamente en la release activa no publicada.
-**Comportamiento esperado**:
-- La skill sigue la estructura oficial de Antigravity: frontmatter YAML (`name`, `description` en tercera persona indicando cuándo activarse), procedimiento paso a paso y enlace a plantilla de referencia en `references/` para no saturar el contexto.
-- Define el flujo obligatorio al implementar cualquier cambio (feature, fix, mejora, refactor relevante):
-  1. Consultar el índice en `releases/` para identificar la release activa `UNRELEASED`. Si no hay ninguna abierta, abrir la siguiente versión según versionado semántico antes de documentar.
-  2. Añadir o actualizar los cambios realizados exclusivamente en el archivo de esa release `UNRELEASED`.
-  3. Verificar que no se modificaron archivos de releases marcadas como `RELEASED`.
-  4. Verificar congruencia con el código (Ficha 5).
-- Incluye una regla explícita de limpieza a largo plazo: evitar entradas duplicadas, agrupar mejoras incrementales sobre la misma funcionalidad bajo un mismo ítem claro, y no documentar cambios puramente internos sin impacto o borradores descartados.
-**Restricciones y decisiones tomadas**:
-- En `SKILL.md` solo reside el procedimiento y las reglas operativas; no se almacenan listas de cambios ni historial dentro de la propia skill para que sea mantenible y limpia a largo plazo.
-- Se mantiene la regla de no usar emojis en `SKILL.md` ni en las plantillas.
-**Comprobaciones previas**:
-- Revisar que el nombre de la skill sea en minúsculas con guiones y no colisione con skills existentes en `.agents/skills/`.
-**Riesgos y mitigaciones**:
-- Sobrecarga de contexto si `SKILL.md` es muy largo -> Aplicar divulgación progresiva dejando la plantilla en `references/release-template.md`.
-- Duplicidad con `memory-bank/` -> Definir que `releases/` es la fuente de verdad de los cambios de versión y `memory-bank/` solo referencia la versión activa y decisiones arquitectónicas, sin copiar dos veces el changelog detallado.
-**Dependencias**: Depende de las Fichas 1 y 2.
-**Criterios de aceptación**:
-- [ ] Existe `.agents/skills/<nombre>/SKILL.md` con frontmatter válido y procedimiento paso a paso.
-- [ ] Existe la plantilla de release en `references/` dentro de la skill.
-- [ ] La skill prohíbe explícitamente editar releases en estado `RELEASED`.
-- [ ] La skill define cómo evitar duplicación entre `releases/` y `memory-bank/`.
-
----
-
-## 5. Verificación de congruencia entre documentación de release y código fuente
-
-**Estado original**: `[viable con matices]`
-**Contexto**: `AppUpdateManager` compara el `tag_name` remoto de GitHub Releases con `BuildConfig.VERSION_NAME`, y Android usa `versionCode` para permitir actualizaciones del APK. Una discrepancia hace que el sistema de actualización automática no detecte versiones nuevas o muestre la versión incorrecta.
-**Objetivo**: Garantizar que el estado de la versión en `releases/` sea siempre congruente con `app/build.gradle.kts` y con la lógica de comparación de `AppUpdateManager`.
-**Comportamiento esperado**:
-- La skill incluye un paso obligatorio de verificación de congruencia que revisa `app/build.gradle.kts` (`versionName` y `versionCode`).
-- `versionName` en `app/build.gradle.kts` debe usar formato semántico estricto `X.Y.Z` (sin prefijo `v`, ya que `AppUpdateManager` normaliza la `v` del tag de GitHub pero muestra `BuildConfig.VERSION_NAME` en la UI).
-- `versionCode` debe ser estrictamente mayor que el de la última release publicada en `releases/`.
-- Ninguna release en estado `UNRELEASED` puede compartir el mismo `versionName` o `versionCode` que una release en estado `RELEASED`.
-- Si se detecta inconsistencia (por ejemplo, se empieza trabajo nuevo manteniendo la versión ya publicada), el procedimiento exige corregir `app/build.gradle.kts` o señalarlo antes de dar la tarea por terminada.
-**Restricciones y decisiones tomadas**:
-- No se automatiza mediante scripts que modifiquen Gradle sin control; la verificación forma parte del checklist de la skill para mantener transparencia.
-**Comprobaciones previas**:
-- Confirmar la Decisión pendiente 2 (si el bump en `app/build.gradle.kts` ocurre al abrir la release nueva o al cerrarla).
-**Riesgos y mitigaciones**:
-- Si el bump se dejara solo para el final, las compilaciones de prueba intermedias tendrían la misma versión que la ya publicada -> Se recomienda hacer el bump al abrir la release `UNRELEASED`, sujeto a confirmación del usuario.
-**Dependencias**: Depende de la Ficha 4 y de la Decisión pendiente 2.
-**Criterios de aceptación**:
-- [ ] El procedimiento valida que `versionName` en `app/build.gradle.kts` coincida con la release `UNRELEASED` activa (o siga la política elegida).
-- [ ] El procedimiento valida que `versionCode` sea estrictamente superior al de la última release publicada.
-- [ ] Se valida compatibilidad con el parser semántico de `AppUpdateManager`.
-
----
-
-## 6. Procedimiento de cierre y promoción de release (incluyendo comandos Git manuales)
+## 6. Correccion del crop automatico que deja margenes invisibles en stickers de URL (ej. TikTok)
 
 **Estado original**: `[viable]`
-**Contexto**: El agente tiene prohibido ejecutar comandos Git directamente; debe entregar los comandos exactos al usuario. Además, `AppUpdateManager` requiere que en GitHub Releases exista un tag coincidente y un archivo `.apk` adjunto.
-**Objetivo**: Definir en la skill el flujo exacto cuando el usuario decide publicar o cerrar la release pendiente.
+**Contexto**: Se reporta que en ciertos stickers importados desde URL (como `https://vt.tiktok.com/ZSpmusK3R/`), el ajuste automatico (`FIT_WIDTH` / `FIT_HEIGHT` en `CropScreen`) deja pixeles/margenes transparentes en los 4 costados. En la inspeccion del codigo se observo que:
+1. Para stickers animados, `CropScreen` llama a `StickerProcessor.loadSampledBitmap` sobre el WebP animado base (`512x512`), lo cual decodifica un unico fotograma (generalmente el primero) en lugar de calcular la caja delimitadora combinada de la animacion o sobre las dimensiones reales del contenido.
+2. En videos de redes sociales con bordes negros semi-transparentes o compresion, un umbral fijo bajo (`alphaThreshold = 10`) o una discrepancia entre las dimensiones del archivo base y el calculo de escala/traslacion en `CropScreen` impide que `FIT_WIDTH` y `FIT_HEIGHT` ajusten al borde real del contenido util.
+**Objetivo**: Diagnosticar y corregir el calculo de `findContentBounds` y la aplicacion de `FIT_WIDTH` / `FIT_HEIGHT` en `CropScreen` para eliminar margenes residuales en stickers estaticos y animados importados desde URL.
 **Comportamiento esperado**:
-- Al cerrar una release, la skill guía al agente para:
-  1. Verificar congruencia final de `versionName` y `versionCode` en `app/build.gradle.kts`.
-  2. Ejecutar pruebas unitarias y compilación del APK de release.
-  3. Cambiar el estado del archivo `releases/vX.Y.Z.md` de `UNRELEASED` a `RELEASED` con la fecha actual y actualizar el índice en `releases/`.
-  4. Actualizar `memory-bank/activeContext.md` y `memory-bank/progress.md` con el cierre de la versión.
-  5. Entregar al usuario el bloque de comandos Git exactos (commit, tag `vX.Y.Z` y push) para que los ejecute manualmente, junto con las notas públicas listas para copiar en GitHub Releases y el recordatorio de adjuntar `app-release.apk`.
+- Al detectar los limites de contenido en un sticker animado, se evalua correctamente el contenido util (sin depender de un primer fotograma potencialmente vacio/oscuro o de un umbral de alfa demasiado permisivo).
+- Al pulsar "Ajustar a lo Ancho" o "Ajustar a lo Alto", la escala y el desplazamiento calculados alinean exactamente el contenido util con los bordes del lienzo 512x512 sin dejar franjas vacias en los cuatro costados.
+- El comportamiento observado en la vista previa de `CropScreen` coincide pixel a pixel con el resultado exportado por `StickerProcessor` y `AnimatedWebpEncoder`.
 **Restricciones y decisiones tomadas**:
-- Nunca ejecutar comandos `git` desde herramientas del agente.
-- No crear automáticamente el archivo de la siguiente release al cerrar una, salvo que haya trabajo nuevo pendiente (para no dejar archivos `UNRELEASED` vacíos).
+- No romper el comportamiento actual en los stickers donde el ajuste automatico ya funciona correctamente.
+- Mantener la deteccion en segundo plano (`Dispatchers.IO`) para no bloquear la UI.
 **Comprobaciones previas**:
-- Verificar que `AppUpdateManager` sigue buscando un asset terminado en `.apk` en `releases/latest`.
+- Inspeccionar el bloque completo de calculo de escala y traslacion para `CropAutoFitMode.FIT_WIDTH` y `FIT_HEIGHT` en `CropScreen.kt`, comparandolo con la matriz de transformacion de `AnimatedWebpEncoder.processAnimatedMedia` y `StickerProcessor.processBitmap`.
+- Probar con el caso reportado (`https://vt.tiktok.com/ZSpmusK3R/`) o con un WebP animado de dimensiones no cuadradas con margenes transparentes para reproducir el fallo antes de corregir.
 **Riesgos y mitigaciones**:
-- Crear archivos `UNRELEASED` vacíos por adelantado genera ruido -> Solo se crea un nuevo archivo `UNRELEASED` cuando comienza la primera tarea posterior a una release publicada.
-**Dependencias**: Depende de las Fichas 4 y 5.
+- Subir demasiado `alphaThreshold` podria recortar bordes suaves/sombras reales del sticker -> Usar un umbral equilibrado o analizar la fila/columna entera evitando que un solo pixel aislado de ruido frene el escaneo.
+**Dependencias**: Ninguna (conviene resolverla antes o junto a la Ficha 5).
 **Criterios de aceptación**:
-- [ ] La skill documenta el checklist completo de cierre de release.
-- [ ] Se respeta la restricción de no ejecutar Git directamente, entregando los comandos listos al usuario.
-- [ ] Se evita dejar archivos `UNRELEASED` vacíos tras cerrar una versión.
-
----
-
-## 7. Integración con el sistema de reglas de Antigravity para activación garantizada
-
-**Estado original**: `[viable con matices]`
-**Contexto**: Según la documentación de personalización de Antigravity, las skills usan carga progresiva (solo se lee su descripción al inicio y se activan si el modelo lo decide), mientras que las reglas con `alwaysApply: true` en `.agents/rules/` se cargan en todas las sesiones.
-**Objetivo**: Asegurar que el procedimiento de registro de versiones se cumpla de forma consistente en cada sesión sin depender de que el usuario lo recuerde manualmente.
-**Comportamiento esperado**:
-- Se añade una regla concisa en `.agents/rules/` (o se integra en `.agyrules.md`) con `alwaysApply: true` que indique: ante cualquier cambio funcional, corrección o ajuste de versión en el proyecto, se debe consultar y seguir la skill de seguimiento de releases.
-- La regla se mantiene mínima (pocas líneas) para no consumir contexto innecesario; toda la lógica y plantillas viven en la skill.
-**Restricciones y decisiones tomadas**:
-- No duplicar las instrucciones de la skill dentro de la regla; la regla solo actúa como disparador obligatorio.
-**Comprobaciones previas**:
-- Confirmar la Decisión pendiente 3 con el usuario.
-**Riesgos y mitigaciones**:
-- Si el usuario prefiere no tener una regla always-on, la skill dependerá de una descripción muy precisa y de que el usuario o el agente la invoquen -> Se deja como decisión explícita para el usuario.
-**Dependencias**: Depende de la Ficha 4 y de la Decisión pendiente 3.
-**Criterios de aceptación**:
-- [ ] Si se aprueba, existe una regla breve en `.agents/rules/` que referencia la skill sin duplicar su contenido.
-- [ ] La descripción en `SKILL.md` describe con precisión cuándo debe activarse la skill.
+- [ ] En stickers importados desde URL (incluyendo videos verticales/horizontales de TikTok), "Ajustar Ancho" y "Ajustar Alto" eliminan los margenes transparentes residuales sin dejar bordes vacios.
+- [ ] La vista previa en `CropScreen` coincide exactamente con el sticker guardado final.
+- [ ] Existen pruebas unitarias cubriendo `findContentBounds` con ruido semi-transparente y pixeles aislados en bordes.
 
 ---
 
 ## Anexo: cambios respecto al plan original
-- Idea original "documentar en la skill lo que falta por lanzarse" -> Separada en dos piezas (Ficha 1 y Ficha 4): la **skill** contiene el procedimiento inmutable y las reglas limpias, mientras que los cambios pendientes por lanzarse se documentan en el directorio **`releases/`** dentro del archivo activo `UNRELEASED`, evitando mezclar código de procedimiento con datos cambiantes de cada versión.
-- Idea original "que en cada cosa que hagas se documente" -> Añadida la Ficha 7 sobre el mecanismo de carga progresiva de skills vs reglas `alwaysApply: true` en Antigravity, ya que una skill por sí sola no garantiza ejecutarse en cada turno si no hay un disparador en reglas.
-- Idea original "asegurar que el código sea congruente" -> Concretada en la Ficha 5 vinculando directamente `app/build.gradle.kts` (`versionName`, `versionCode`) con el comportamiento real observado en `AppUpdateManager`.
+- Punto "hacer dos cosas al mismo tiempo como procesar URL y recortar otro" -> Confirmado mediante inspeccion que `StickerViewModel` tiene un estado unico compartido (`isProcessing`, `editingSticker`, `packs`) con condicion de carrera real; convertido en la Ficha 4 con bloqueo preventivo y `try/finally`.
+- Punto "crop automatico deja pixeles invisibles en `vt.tiktok.com/ZSpmusK3R/`" -> Enriquecido en la Ficha 6 con los hallazgos de inspeccion en `CropScreen` (decodificacion de fotograma unico sobre WebP animado 512x512 y discrepancia posible entre `detectedBounds` y la matriz de transformacion).
+- Punto "eliminar fondo simple y rapida" -> Marcado con Decision pendiente 1 debido a la restriccion de `techContext.md` sobre librerias de terceros no auditadas y el impacto en rendimiento si se aplicara a animados.
+- Punto "slider de velocidad 0.5 a 3.0 y boton de ajustes en URL" -> Dividido en Ficha 1 (tope personalizado por paquete) y Ficha 2 (slider, boton dedicado en URL, conversion de tiempos y edicion en animados) para separar la configuracion del paquete de la configuracion por sticker.

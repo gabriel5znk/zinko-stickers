@@ -1,5 +1,7 @@
 package com.stickerforge.app.domain
 
+import com.stickerforge.app.model.VideoDurationMode
+import com.stickerforge.app.model.VideoSpeedConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,5 +45,29 @@ class AnimatedWebpEncoderTest {
         staticWebp.write(byteArrayOf(0, 0, 0, 0))
         val result = AnimatedWebpEncoder.extractFramesFromAnimatedWebp(staticWebp.toByteArray())
         org.junit.Assert.assertNull(result)
+    }
+
+    @Test
+    fun testComputePlaybackPlanForSlowMoAndTruncatedDuration() {
+        // 60 frames * 100ms = 6000ms source
+        val slowPlan = AnimatedWebpEncoder.computePlaybackPlan(
+            totalFrames = 60,
+            baseFrameDurationMs = 100,
+            speedConfig = VideoSpeedConfig(VideoDurationMode.CUSTOM_SPEED, speedMultiplier = 0.5f),
+            packMaxDurationMs = 9600L
+        )
+        // A 0.5x en 9.6s toma hasta 4.8s de origen (48 frames) y los reproduce ~200ms/frame
+        assertTrue(slowPlan.frameIndices.size in 40..50)
+        assertTrue(slowPlan.frameDurationMs >= 180)
+        assertTrue(slowPlan.frameIndices.size * slowPlan.frameDurationMs <= 9600)
+
+        val shortPlan = AnimatedWebpEncoder.computePlaybackPlan(
+            totalFrames = 60,
+            baseFrameDurationMs = 100,
+            speedConfig = VideoSpeedConfig(VideoDurationMode.TRUNCATE_AT_MAX, targetDurationMs = 3000L),
+            packMaxDurationMs = 9600L
+        )
+        assertTrue(shortPlan.frameIndices.size <= 31)
+        assertTrue(shortPlan.frameIndices.size * shortPlan.frameDurationMs <= 3000)
     }
 }

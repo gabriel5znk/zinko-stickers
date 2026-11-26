@@ -101,9 +101,10 @@ class MainActivity : ComponentActivity() {
                     }
 
                     pendingSpeedTarget?.let { (payload, targetPackId) ->
-                        val targetPackName = uiState.packs.firstOrNull { it.id == targetPackId }?.name ?: "Paquete"
+                        val targetPack = uiState.packs.firstOrNull { it.id == targetPackId }
                         VideoSpeedConfigDialog(
-                            packName = targetPackName,
+                            packName = targetPack?.name ?: "Paquete",
+                            packMaxDurationMs = targetPack?.effectiveMaxDurationMs ?: 9600L,
                             onDismiss = { pendingSpeedTarget = null },
                             onConfirm = { speedConfig ->
                                 pendingSpeedTarget = null
@@ -146,12 +147,13 @@ class MainActivity : ComponentActivity() {
                                 if (stickerToEdit != null) {
                                     CropScreen(
                                         stickerItem = stickerToEdit,
+                                        packMaxDurationMs = uiState.activePack.effectiveMaxDurationMs,
                                         isProcessing = uiState.isProcessing,
                                         onBack = {
                                             stickerViewModel.cancelEditingSticker()
                                         },
-                                        onSaveCrop = { newCrop ->
-                                            stickerViewModel.saveEditedCrop(context, newCrop)
+                                        onSaveCrop = { newCrop, speedConfig ->
+                                            stickerViewModel.saveEditedCrop(context, newCrop, speedConfig)
                                         }
                                     )
                                 } else {

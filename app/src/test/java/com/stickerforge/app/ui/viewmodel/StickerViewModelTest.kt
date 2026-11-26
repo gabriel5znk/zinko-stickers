@@ -82,6 +82,18 @@ class StickerViewModelTest {
     }
 
     @Test
+    fun testCreateAnimatedPackWithCustomMaxDuration() {
+        viewModel.createNewPack("Pack Corto", isAnimated = true, maxDurationMs = 4500L)
+        val pack = viewModel.uiState.value.activePack
+        assertTrue(pack.isAnimated)
+        assertEquals(4500L, pack.effectiveMaxDurationMs)
+
+        Thread.sleep(450)
+        viewModel.createNewPack("Pack Clamped", isAnimated = true, maxDurationMs = 15000L)
+        assertEquals(9600L, viewModel.uiState.value.activePack.effectiveMaxDurationMs)
+    }
+
+    @Test
     fun testCreateNewPackDebounce() {
         val createdFirst = viewModel.createNewPack("Pack Alpha", isAnimated = false)
         assertTrue("La primera creacion debe ser exitosa", createdFirst)

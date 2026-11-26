@@ -1,8 +1,14 @@
 package com.stickerforge.app.ui.screens
 
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.net.Uri
+import android.os.Build
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,8 +30,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Crop
+import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,17 +45,28 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,7 +74,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -61,28 +87,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.os.Build
 import coil.compose.AsyncImage
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import coil.request.ImageRequest
+import com.stickerforge.app.domain.AnimatedWebpEncoder
+import com.stickerforge.app.domain.StickerProcessor
 import com.stickerforge.app.model.CropParameters
 import com.stickerforge.app.model.PackStickerItem
+import com.stickerforge.app.model.VideoSpeedConfig
 import com.stickerforge.app.ui.components.CropGuideGrid
 import com.stickerforge.app.ui.components.TransparencyGrid
+import com.stickerforge.app.ui.components.VideoSpeedConfigDialog
+import com.stickerforge.app.ui.components.formatSummary
+import com.stickerforge.app.ui.theme.CardDark
+import com.stickerforge.app.ui.theme.EmeraldLight
 import com.stickerforge.app.ui.theme.EmeraldPrimary
 import com.stickerforge.app.ui.theme.SurfaceDark
 import com.stickerforge.app.ui.theme.TextPrimary
 import com.stickerforge.app.ui.theme.TextSecondary
-import android.graphics.Rect
-import android.net.Uri
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import com.stickerforge.app.domain.StickerProcessor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.io.File
+import kotlin.math.abs
 
 enum class CropAutoFitMode {
     NONE,
@@ -90,13 +118,18 @@ enum class CropAutoFitMode {
     FIT_HEIGHT
 }
 
+private enum class DragEdge {
+    NONE, LEFT, RIGHT, TOP, BOTTOM, MOVE
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CropScreen(
     stickerItem: PackStickerItem,
+    packMaxDurationMs: Long = VideoSpeedConfig.MAX_WHATSAPP_DURATION_MS,
     isProcessing: Boolean,
     onBack: () -> Unit,
-    onSaveCrop: (CropParameters) -> Unit,
+    onSaveCrop: (CropParameters, VideoSpeedConfig) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -108,37 +141,171 @@ fun CropScreen(
     var rotation by remember { mutableFloatStateOf(stickerItem.cropParams.rotationDegrees) }
     var measuredViewportPx by remember { mutableFloatStateOf(512f) }
 
+    var cropLeft by remember { mutableFloatStateOf(stickerItem.cropParams.cropLeft) }
+    var cropTop by remember { mutableFloatStateOf(stickerItem.cropParams.cropTop) }
+    var cropRight by remember { mutableFloatStateOf(stickerItem.cropParams.cropRight) }
+    var cropBottom by remember { mutableFloatStateOf(stickerItem.cropParams.cropBottom) }
+    var isRectCropMode by remember { mutableStateOf(stickerItem.cropParams.hasManualRectCrop) }
+
+    var removeBackground by remember { mutableStateOf(stickerItem.cropParams.removeBackground) }
+    var bgTolerance by remember { mutableIntStateOf(stickerItem.cropParams.bgRemovalTolerance) }
+
+    var speedConfig by remember { mutableStateOf(VideoSpeedConfig()) }
+    var showSpeedDialog by remember { mutableStateOf(false) }
+
     var autoFitMode by remember { mutableStateOf(CropAutoFitMode.NONE) }
     var detectedBounds by remember { mutableStateOf<Rect?>(null) }
     var sourceDimensions by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
+    var previewSourceBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var processedPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var animatedPreviewFrames by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
+    var animatedBaseFrameDurationMs by remember { mutableIntStateOf(66) }
+    var animatedPreviewFramePos by remember { mutableIntStateOf(0) }
+
+    val animatedPlaybackPlan = remember(animatedPreviewFrames, animatedBaseFrameDurationMs, speedConfig, packMaxDurationMs) {
+        AnimatedWebpEncoder.computePlaybackPlan(
+            totalFrames = animatedPreviewFrames.size,
+            baseFrameDurationMs = animatedBaseFrameDurationMs,
+            speedConfig = speedConfig,
+            packMaxDurationMs = packMaxDurationMs
+        )
+    }
+
+    LaunchedEffect(animatedPlaybackPlan, animatedPreviewFrames) {
+        animatedPreviewFramePos = 0
+        if (animatedPreviewFrames.isNotEmpty() && animatedPlaybackPlan.frameIndices.size > 1) {
+            while (true) {
+                delay(animatedPlaybackPlan.frameDurationMs.toLong())
+                animatedPreviewFramePos = (animatedPreviewFramePos + 1) % animatedPlaybackPlan.frameIndices.size
+            }
+        }
+    }
+
+    DisposableEffect(stickerItem.id) {
+        onDispose {
+            previewSourceBitmap?.let { if (!it.isRecycled) it.recycle() }
+            processedPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
+            animatedPreviewFrames.forEach { if (!it.isRecycled) it.recycle() }
+        }
+    }
+
     LaunchedEffect(stickerItem.id) {
         withContext(Dispatchers.IO) {
             try {
-                val bmp = if (stickerItem.isAnimated) {
+                if (stickerItem.isAnimated) {
                     val sourceFile = try {
                         if (stickerItem.sourceUri.scheme == "file" && stickerItem.sourceUri.path != null) {
-                            java.io.File(stickerItem.sourceUri.path!!)
+                            File(stickerItem.sourceUri.path!!)
                         } else null
                     } catch (e: Exception) { null }
 
-                    if (sourceFile != null && sourceFile.exists()) {
-                        StickerProcessor.loadSampledBitmap(context, Uri.fromFile(sourceFile), 512)
+                    val targetFile = if (sourceFile != null && sourceFile.exists()) {
+                        sourceFile
                     } else {
-                        StickerProcessor.loadSampledBitmap(context, Uri.fromFile(stickerItem.processedSticker.file), 512)
+                        stickerItem.processedSticker.file
+                    }
+
+                    val webpBytes = try {
+                        if (targetFile.exists()) targetFile.readBytes() else null
+                    } catch (e: Exception) { null }
+
+                    val animFrames = if (webpBytes != null && webpBytes.size >= 12) {
+                        AnimatedWebpEncoder.extractFramesFromAnimatedWebp(webpBytes)
+                    } else null
+
+                    if (animFrames != null && animFrames.frames.isNotEmpty()) {
+                        sourceDimensions = Pair(animFrames.frames.first().width, animFrames.frames.first().height)
+                        detectedBounds = StickerProcessor.findUnionContentBounds(animFrames.frames)
+                        val scaledPreviews = animFrames.frames.map { frame ->
+                            val previewSize = 256
+                            if (frame.width > previewSize || frame.height > previewSize) {
+                                val ratio = minOf(previewSize.toFloat() / frame.width, previewSize.toFloat() / frame.height)
+                                val w = (frame.width * ratio).toInt().coerceAtLeast(1)
+                                val h = (frame.height * ratio).toInt().coerceAtLeast(1)
+                                val scaled = Bitmap.createScaledBitmap(frame, w, h, true)
+                                frame.recycle()
+                                scaled
+                            } else {
+                                frame
+                            }
+                        }
+                        animatedBaseFrameDurationMs = animFrames.frameDurationMs
+                        animatedPreviewFrames = scaledPreviews
+                    } else {
+                        val bmp = StickerProcessor.loadSampledBitmap(context, Uri.fromFile(targetFile), 512)
+                        if (bmp != null) {
+                            sourceDimensions = Pair(bmp.width, bmp.height)
+                            detectedBounds = StickerProcessor.findContentBounds(bmp)
+                            bmp.recycle()
+                        }
                     }
                 } else {
-                    StickerProcessor.loadSampledBitmap(context, stickerItem.sourceUri, 512)
+                    val bmp = StickerProcessor.loadSampledBitmap(context, stickerItem.sourceUri, 1024)
                         ?: StickerProcessor.loadSampledBitmap(context, Uri.fromFile(stickerItem.processedSticker.file), 512)
-                }
-
-                if (bmp != null) {
-                    sourceDimensions = Pair(bmp.width, bmp.height)
-                    detectedBounds = StickerProcessor.findContentBounds(bmp)
-                    bmp.recycle()
+                    if (bmp != null) {
+                        previewSourceBitmap = bmp
+                        sourceDimensions = Pair(bmp.width, bmp.height)
+                        detectedBounds = StickerProcessor.findContentBounds(bmp)
+                    }
                 }
             } catch (ignored: Exception) {}
         }
+    }
+
+    // Genera vista previa en tiempo real cuando el usuario activa quitar fondo o recorte exacto X/Y en estaticos
+    LaunchedEffect(previewSourceBitmap, removeBackground, bgTolerance, cropLeft, cropTop, cropRight, cropBottom, isRectCropMode) {
+        val src = previewSourceBitmap ?: return@LaunchedEffect
+        val hasRectCrop = cropLeft > 0.005f || cropTop > 0.005f || cropRight < 0.995f || cropBottom < 0.995f
+        if (!removeBackground && (!hasRectCrop || isRectCropMode)) {
+            processedPreviewBitmap = null
+            return@LaunchedEffect
+        }
+        val rendered = withContext(Dispatchers.IO) {
+            try {
+                var working = src
+                var bgTemp: Bitmap? = null
+                if (removeBackground) {
+                    bgTemp = StickerProcessor.removeBackgroundFloodFill(src, bgTolerance)
+                    working = bgTemp
+                }
+                if (hasRectCrop && !isRectCropMode) {
+                    val l = (cropLeft.coerceIn(0f, 0.95f) * working.width).toInt()
+                    val t = (cropTop.coerceIn(0f, 0.95f) * working.height).toInt()
+                    val r = (cropRight.coerceIn(0.05f, 1f) * working.width).toInt()
+                    val b = (cropBottom.coerceIn(0.05f, 1f) * working.height).toInt()
+                    val w = (r - l).coerceAtLeast(1)
+                    val h = (b - t).coerceAtLeast(1)
+                    val cropped = Bitmap.createBitmap(working, l, t, w, h)
+                    bgTemp?.recycle()
+                    cropped
+                } else {
+                    bgTemp ?: working.copy(Bitmap.Config.ARGB_8888, false)
+                }
+            } catch (e: Exception) {
+                null
+            }
+        }
+        val old = processedPreviewBitmap
+        processedPreviewBitmap = rendered
+        if (old != null && old != rendered && !old.isRecycled) {
+            old.recycle()
+        }
+    }
+
+    if (showSpeedDialog) {
+        VideoSpeedConfigDialog(
+            packName = stickerItem.name.ifBlank { "Sticker animado" },
+            packMaxDurationMs = packMaxDurationMs,
+            initialConfig = speedConfig,
+            previewFrames = animatedPreviewFrames,
+            baseFrameDurationMs = animatedBaseFrameDurationMs,
+            onDismiss = { showSpeedDialog = false },
+            onConfirm = { updated ->
+                speedConfig = updated
+                showSpeedDialog = false
+            }
+        )
     }
 
     Scaffold(
@@ -153,7 +320,10 @@ fun CropScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        enabled = !isProcessing,
+                        onClick = onBack
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Volver",
@@ -175,13 +345,59 @@ fun CropScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "Puedes desplazar, hacer zoom o rotar. Los bordes transparentes se mantendran en el sticker final.",
+                text = if (isRectCropMode) {
+                    "Arrastra los bordes del recuadro para recortar exactamente en X e Y. Se centrara proporcionalmente."
+                } else {
+                    "Puedes desplazar, hacer zoom o rotar. Los bordes transparentes se mantendran en el sticker final."
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                fontSize = 13.sp
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Conmutador entre Mover/Zoom y Recorte exacto X/Y
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+            ) {
+                FilterChip(
+                    selected = !isRectCropMode,
+                    onClick = { isRectCropMode = false },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.OpenWith,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text("Mover / Zoom", fontSize = 12.sp) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = EmeraldPrimary.copy(alpha = 0.2f),
+                        selectedLabelColor = EmeraldPrimary
+                    )
+                )
+                FilterChip(
+                    selected = isRectCropMode,
+                    onClick = { isRectCropMode = true },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Crop,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text("Recorte exacto X / Y", fontSize = 12.sp) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = EmeraldPrimary.copy(alpha = 0.2f),
+                        selectedLabelColor = EmeraldPrimary
+                    )
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             // Lienzo interactivo 1:1
             BoxWithConstraints(
@@ -197,54 +413,34 @@ fun CropScreen(
                 val boxWidthPx = with(density) { maxWidth.toPx() }
                 measuredViewportPx = boxWidthPx
 
-                // Fondo con patron de transparencia visible
                 TransparencyGrid()
 
-                // Imagen manipulable
+                val dims = sourceDimensions
+                val activePreviewBmp = processedPreviewBitmap
+
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(Unit) {
-                            detectTransformGestures { _, pan, zoom, _ ->
-                                scale = (scale * zoom).coerceIn(0.4f, 5.0f)
-                                offsetX += pan.x
-                                offsetY += pan.y
-                                autoFitMode = CropAutoFitMode.NONE
+                        .then(
+                            if (isRectCropMode) {
+                                Modifier
+                            } else {
+                                Modifier.pointerInput(Unit) {
+                                    detectTransformGestures { _, pan, zoom, _ ->
+                                        scale = (scale * zoom).coerceIn(0.4f, 5.0f)
+                                        offsetX += pan.x
+                                        offsetY += pan.y
+                                        autoFitMode = CropAutoFitMode.NONE
+                                    }
+                                }
                             }
-                        },
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
-                    val modelData = if (stickerItem.isAnimated) {
-                        val sourceFile = try {
-                            if (stickerItem.sourceUri.scheme == "file" && stickerItem.sourceUri.path != null) {
-                                java.io.File(stickerItem.sourceUri.path!!)
-                            } else null
-                        } catch (e: Exception) { null }
-
-                        if (sourceFile != null && sourceFile.exists()) {
-                            sourceFile
-                        } else {
-                            stickerItem.processedSticker.file
-                        }
+                    val transformModifier = if (isRectCropMode) {
+                        Modifier.fillMaxSize()
                     } else {
-                        stickerItem.sourceUri
-                    }
-
-                    AsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(modelData)
-                            .decoderFactory(
-                                if (Build.VERSION.SDK_INT >= 28) {
-                                    ImageDecoderDecoder.Factory()
-                                } else {
-                                    GifDecoder.Factory()
-                                }
-                            )
-                            .crossfade(true)
-                            .build(),
-                        contentDescription = "Recorte de sticker",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
+                        Modifier
                             .fillMaxSize()
                             .graphicsLayer {
                                 scaleX = scale
@@ -253,18 +449,263 @@ fun CropScreen(
                                 translationY = offsetY
                                 rotationZ = rotation
                             }
-                    )
+                    }
+
+                    if (!stickerItem.isAnimated && activePreviewBmp != null) {
+                        Image(
+                            bitmap = activePreviewBmp.asImageBitmap(),
+                            contentDescription = "Recorte de sticker",
+                            contentScale = ContentScale.Fit,
+                            modifier = transformModifier
+                        )
+                    } else if (stickerItem.isAnimated && animatedPreviewFrames.isNotEmpty() && animatedPlaybackPlan.frameIndices.isNotEmpty()) {
+                        val frameIdx = animatedPlaybackPlan.frameIndices[
+                            animatedPreviewFramePos.coerceIn(0, animatedPlaybackPlan.frameIndices.size - 1)
+                        ]
+                        val frameBmp = animatedPreviewFrames.getOrNull(frameIdx)
+                        if (frameBmp != null && !frameBmp.isRecycled) {
+                            Image(
+                                bitmap = frameBmp.asImageBitmap(),
+                                contentDescription = "Vista previa animada en tiempo real",
+                                contentScale = ContentScale.Fit,
+                                modifier = transformModifier
+                            )
+                        }
+                    } else {
+                        val modelData = if (stickerItem.isAnimated) {
+                            val sourceFile = try {
+                                if (stickerItem.sourceUri.scheme == "file" && stickerItem.sourceUri.path != null) {
+                                    File(stickerItem.sourceUri.path!!)
+                                } else null
+                            } catch (e: Exception) { null }
+
+                            if (sourceFile != null && sourceFile.exists()) {
+                                sourceFile
+                            } else {
+                                stickerItem.processedSticker.file
+                            }
+                        } else {
+                            stickerItem.sourceUri
+                        }
+
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(modelData)
+                                .decoderFactory(
+                                    if (Build.VERSION.SDK_INT >= 28) {
+                                        ImageDecoderDecoder.Factory()
+                                    } else {
+                                        GifDecoder.Factory()
+                                    }
+                                )
+                                .crossfade(true)
+                                .build(),
+                            contentDescription = "Recorte de sticker",
+                            contentScale = ContentScale.Fit,
+                            modifier = transformModifier
+                        )
+                    }
                 }
 
-                // Guia visual de rejilla
-                CropGuideGrid()
+                if (isRectCropMode) {
+                    val imgW = if (dims != null && dims.first > 0 && dims.second > 0) {
+                        val fit = minOf(boxWidthPx / dims.first.toFloat(), boxWidthPx / dims.second.toFloat())
+                        dims.first.toFloat() * fit
+                    } else boxWidthPx
+                    val imgH = if (dims != null && dims.first > 0 && dims.second > 0) {
+                        val fit = minOf(boxWidthPx / dims.first.toFloat(), boxWidthPx / dims.second.toFloat())
+                        dims.second.toFloat() * fit
+                    } else boxWidthPx
+                    val imgLeft = (boxWidthPx - imgW) / 2f
+                    val imgTop = (boxWidthPx - imgH) / 2f
+
+                    var activeEdge by remember { mutableStateOf(DragEdge.NONE) }
+
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(imgW, imgH, imgLeft, imgTop) {
+                                val touchSlopPx = 38f
+                                detectDragGestures(
+                                    onDragStart = { start ->
+                                        val rectL = imgLeft + cropLeft * imgW
+                                        val rectR = imgLeft + cropRight * imgW
+                                        val rectT = imgTop + cropTop * imgH
+                                        val rectB = imgTop + cropBottom * imgH
+
+                                        val nearL = abs(start.x - rectL) <= touchSlopPx
+                                        val nearR = abs(start.x - rectR) <= touchSlopPx
+                                        val nearT = abs(start.y - rectT) <= touchSlopPx
+                                        val nearB = abs(start.y - rectB) <= touchSlopPx
+
+                                        activeEdge = when {
+                                            nearL && !nearR -> DragEdge.LEFT
+                                            nearR && !nearL -> DragEdge.RIGHT
+                                            nearT && !nearB -> DragEdge.TOP
+                                            nearB && !nearT -> DragEdge.BOTTOM
+                                            start.x in rectL..rectR && start.y in rectT..rectB -> DragEdge.MOVE
+                                            else -> DragEdge.NONE
+                                        }
+                                    },
+                                    onDragEnd = { activeEdge = DragEdge.NONE },
+                                    onDragCancel = { activeEdge = DragEdge.NONE }
+                                ) { change, dragAmount ->
+                                    change.consume()
+                                    val dx = dragAmount.x / imgW.coerceAtLeast(1f)
+                                    val dy = dragAmount.y / imgH.coerceAtLeast(1f)
+                                    val minSpan = 0.12f
+                                    when (activeEdge) {
+                                        DragEdge.LEFT -> {
+                                            cropLeft = (cropLeft + dx).coerceIn(0f, cropRight - minSpan)
+                                        }
+                                        DragEdge.RIGHT -> {
+                                            cropRight = (cropRight + dx).coerceIn(cropLeft + minSpan, 1f)
+                                        }
+                                        DragEdge.TOP -> {
+                                            cropTop = (cropTop + dy).coerceIn(0f, cropBottom - minSpan)
+                                        }
+                                        DragEdge.BOTTOM -> {
+                                            cropBottom = (cropBottom + dy).coerceIn(cropTop + minSpan, 1f)
+                                        }
+                                        DragEdge.MOVE -> {
+                                            val w = cropRight - cropLeft
+                                            val h = cropBottom - cropTop
+                                            val nextL = (cropLeft + dx).coerceIn(0f, 1f - w)
+                                            val nextT = (cropTop + dy).coerceIn(0f, 1f - h)
+                                            cropLeft = nextL
+                                            cropRight = nextL + w
+                                            cropTop = nextT
+                                            cropBottom = nextT + h
+                                        }
+                                        DragEdge.NONE -> {}
+                                    }
+                                }
+                            }
+                    ) {
+                        val rectL = imgLeft + cropLeft * imgW
+                        val rectR = imgLeft + cropRight * imgW
+                        val rectT = imgTop + cropTop * imgH
+                        val rectB = imgTop + cropBottom * imgH
+                        val rectW = (rectR - rectL).coerceAtLeast(1f)
+                        val rectH = (rectB - rectT).coerceAtLeast(1f)
+
+                        val maskColor = Color.Black.copy(alpha = 0.58f)
+                        drawRect(maskColor, Offset.Zero, Size(size.width, rectT))
+                        drawRect(maskColor, Offset(0f, rectB), Size(size.width, size.height - rectB))
+                        drawRect(maskColor, Offset(0f, rectT), Size(rectL, rectH))
+                        drawRect(maskColor, Offset(rectR, rectT), Size(size.width - rectR, rectH))
+
+                        drawRect(
+                            color = EmeraldPrimary,
+                            topLeft = Offset(rectL, rectT),
+                            size = Size(rectW, rectH),
+                            style = Stroke(width = 3.dp.toPx())
+                        )
+
+                        val handleLen = 18.dp.toPx()
+                        val handleThick = 4.dp.toPx()
+                        // Marcadores en los 4 lados (ejes X e Y)
+                        drawLine(
+                            EmeraldLight,
+                            Offset((rectL + rectR) / 2f - handleLen / 2f, rectT),
+                            Offset((rectL + rectR) / 2f + handleLen / 2f, rectT),
+                            strokeWidth = handleThick
+                        )
+                        drawLine(
+                            EmeraldLight,
+                            Offset((rectL + rectR) / 2f - handleLen / 2f, rectB),
+                            Offset((rectL + rectR) / 2f + handleLen / 2f, rectB),
+                            strokeWidth = handleThick
+                        )
+                        drawLine(
+                            EmeraldLight,
+                            Offset(rectL, (rectT + rectB) / 2f - handleLen / 2f),
+                            Offset(rectL, (rectT + rectB) / 2f + handleLen / 2f),
+                            strokeWidth = handleThick
+                        )
+                        drawLine(
+                            EmeraldLight,
+                            Offset(rectR, (rectT + rectB) / 2f - handleLen / 2f),
+                            Offset(rectR, (rectT + rectB) / 2f + handleLen / 2f),
+                            strokeWidth = handleThick
+                        )
+                    }
+                } else {
+                    CropGuideGrid()
+                }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            if (isRectCropMode) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = CardDark,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(10.dp)) {
+                        Text(
+                            text = "Recorte fino por eje (X: ${((cropRight - cropLeft) * 100).toInt()}% • Y: ${((cropBottom - cropTop) * 100).toInt()}%)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Izquierda (X)", fontSize = 10.sp, color = TextSecondary)
+                                Slider(
+                                    value = cropLeft,
+                                    onValueChange = { cropLeft = it.coerceIn(0f, cropRight - 0.12f) },
+                                    valueRange = 0f..0.88f,
+                                    colors = SliderDefaults.colors(thumbColor = EmeraldPrimary, activeTrackColor = EmeraldPrimary)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Derecha (X)", fontSize = 10.sp, color = TextSecondary)
+                                Slider(
+                                    value = cropRight,
+                                    onValueChange = { cropRight = it.coerceIn(cropLeft + 0.12f, 1f) },
+                                    valueRange = 0.12f..1f,
+                                    colors = SliderDefaults.colors(thumbColor = EmeraldPrimary, activeTrackColor = EmeraldPrimary)
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Arriba (Y)", fontSize = 10.sp, color = TextSecondary)
+                                Slider(
+                                    value = cropTop,
+                                    onValueChange = { cropTop = it.coerceIn(0f, cropBottom - 0.12f) },
+                                    valueRange = 0f..0.88f,
+                                    colors = SliderDefaults.colors(thumbColor = EmeraldLight, activeTrackColor = EmeraldLight)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Abajo (Y)", fontSize = 10.sp, color = TextSecondary)
+                                Slider(
+                                    value = cropBottom,
+                                    onValueChange = { cropBottom = it.coerceIn(cropTop + 0.12f, 1f) },
+                                    valueRange = 0.12f..1f,
+                                    colors = SliderDefaults.colors(thumbColor = EmeraldLight, activeTrackColor = EmeraldLight)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
-            // Boton ciclico de ajuste inteligente de pixeles transparentes (Feature 7)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Boton ciclico de ajuste inteligente de pixeles transparentes
             FilledTonalButton(
                 onClick = {
+                    isRectCropMode = false
                     val nextMode = when (autoFitMode) {
                         CropAutoFitMode.NONE -> CropAutoFitMode.FIT_WIDTH
                         CropAutoFitMode.FIT_WIDTH -> CropAutoFitMode.FIT_HEIGHT
@@ -281,10 +722,10 @@ fun CropScreen(
                         }
                         CropAutoFitMode.FIT_WIDTH -> {
                             val bounds = detectedBounds
-                            val dims = sourceDimensions
-                            if (bounds != null && dims != null && bounds.width() > 0 && dims.first > 0 && dims.second > 0) {
-                                val srcW = dims.first.toFloat()
-                                val srcH = dims.second.toFloat()
+                            val dimsNow = sourceDimensions
+                            if (bounds != null && dimsNow != null && bounds.width() > 0 && dimsNow.first > 0 && dimsNow.second > 0) {
+                                val srcW = dimsNow.first.toFloat()
+                                val srcH = dimsNow.second.toFloat()
                                 val baseScale = minOf(512f / srcW, 512f / srcH)
                                 val newScale = (512f / (bounds.width().toFloat() * baseScale)).coerceIn(0.4f, 5.0f)
                                 val effectiveScale = baseScale * newScale
@@ -299,10 +740,10 @@ fun CropScreen(
                         }
                         CropAutoFitMode.FIT_HEIGHT -> {
                             val bounds = detectedBounds
-                            val dims = sourceDimensions
-                            if (bounds != null && dims != null && bounds.height() > 0 && dims.first > 0 && dims.second > 0) {
-                                val srcW = dims.first.toFloat()
-                                val srcH = dims.second.toFloat()
+                            val dimsNow = sourceDimensions
+                            if (bounds != null && dimsNow != null && bounds.height() > 0 && dimsNow.first > 0 && dimsNow.second > 0) {
+                                val srcW = dimsNow.first.toFloat()
+                                val srcH = dimsNow.second.toFloat()
                                 val baseScale = minOf(512f / srcW, 512f / srcH)
                                 val newScale = (512f / (bounds.height().toFloat() * baseScale)).coerceIn(0.4f, 5.0f)
                                 val effectiveScale = baseScale * newScale
@@ -342,7 +783,7 @@ fun CropScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             // Controles de ajuste (Zoom, Rotacion, Reset)
             Row(
@@ -352,6 +793,7 @@ fun CropScreen(
             ) {
                 FilledTonalIconButton(
                     onClick = {
+                        isRectCropMode = false
                         rotation = (rotation + 90f) % 360f
                     }
                 ) {
@@ -364,6 +806,7 @@ fun CropScreen(
 
                 FilledTonalIconButton(
                     onClick = {
+                        isRectCropMode = false
                         scale = (scale + 0.2f).coerceAtMost(5f)
                     }
                 ) {
@@ -380,6 +823,12 @@ fun CropScreen(
                         offsetX = 0f
                         offsetY = 0f
                         rotation = 0f
+                        cropLeft = 0f
+                        cropTop = 0f
+                        cropRight = 1f
+                        cropBottom = 1f
+                        removeBackground = false
+                        bgTolerance = 32
                         autoFitMode = CropAutoFitMode.NONE
                     }
                 ) {
@@ -391,7 +840,107 @@ fun CropScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            // Opcion de velocidad en stickers animados
+            if (stickerItem.isAnimated) {
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = { showSpeedDialog = true },
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Speed,
+                        contentDescription = null,
+                        tint = EmeraldPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Ajustes de velocidad",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = speedConfig.formatSummary(packMaxDurationMs),
+                            fontSize = 11.sp,
+                            color = TextSecondary
+                        )
+                    }
+                }
+            } else {
+                // Eliminacion rapida opcional de fondo (desactivada por defecto)
+                Spacer(modifier = Modifier.height(12.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = CardDark,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoFixHigh,
+                                    contentDescription = null,
+                                    tint = if (removeBackground) EmeraldPrimary else TextSecondary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = "Quitar fondo (rapido)",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = TextPrimary
+                                    )
+                                    Text(
+                                        text = "Elimina el color del borde exterior",
+                                        fontSize = 11.sp,
+                                        color = TextSecondary
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = removeBackground,
+                                onCheckedChange = { removeBackground = it },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = SurfaceDark,
+                                    checkedTrackColor = EmeraldPrimary
+                                )
+                            )
+                        }
+
+                        if (removeBackground) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Tolerancia de color: $bgTolerance",
+                                fontSize = 11.sp,
+                                color = TextSecondary
+                            )
+                            Slider(
+                                value = bgTolerance.toFloat(),
+                                onValueChange = { bgTolerance = it.toInt().coerceIn(8, 85) },
+                                valueRange = 8f..85f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = EmeraldPrimary,
+                                    activeTrackColor = EmeraldPrimary
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
 
             // Boton de accion para guardar el ajuste del sticker
             Button(
@@ -402,8 +951,15 @@ fun CropScreen(
                             offsetX = offsetX,
                             offsetY = offsetY,
                             rotationDegrees = rotation,
-                            viewportSizePx = measuredViewportPx
-                        )
+                            viewportSizePx = measuredViewportPx,
+                            cropLeft = cropLeft,
+                            cropTop = cropTop,
+                            cropRight = cropRight,
+                            cropBottom = cropBottom,
+                            removeBackground = if (stickerItem.isAnimated) false else removeBackground,
+                            bgRemovalTolerance = bgTolerance
+                        ),
+                        speedConfig
                     )
                 },
                 enabled = !isProcessing,
@@ -445,6 +1001,7 @@ fun CropScreen(
 
             OutlinedButton(
                 onClick = onBack,
+                enabled = !isProcessing,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()

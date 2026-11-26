@@ -18,8 +18,11 @@ data class StickerPack(
     val trayImageFile: File? = null,
     val stickers: List<PackStickerItem> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = createdAt
+    val updatedAt: Long = createdAt,
+    val maxDurationMs: Long = 9600L
 ) {
+    val effectiveMaxDurationMs: Long
+        get() = maxDurationMs.coerceIn(1000L, 9600L)
     fun nextImageDataVersion(): String {
         val current = imageDataVersion.toIntOrNull() ?: 1
         return (current + 1).toString()
