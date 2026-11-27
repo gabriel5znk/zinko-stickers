@@ -1,7 +1,7 @@
 # Progress: Zinko Stickers
 
 ## Estado General del Proyecto
-- **Fase actual**: Version `1.4.0` (`versionCode 5`) cerrada como `RELEASED` en `releases/v1.4.0.md`; sin release `UNRELEASED` activa.
+- **Fase actual**: Version `1.4.1` (`versionCode 6`) en desarrollo (`UNRELEASED` en `releases/v1.4.1.md`); ultima release publicada `v1.4.0` (`versionCode 5`).
 - **Estado de entrega**: Todas las fases del PRD mas soporte de Stickers Animados, Sistema de Respaldo ZIP y mejoras en curso para `v1.4.0`.
 - **Estado de documentacion**: Memory Bank y directorio `releases/` completamente actualizados y alineados.
 

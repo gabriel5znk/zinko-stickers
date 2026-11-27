@@ -75,6 +75,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -149,7 +150,7 @@ fun PackMetadataReviewScreen(
     LaunchedEffect(activePack.id, activePack.stickersMissingEmojisCount) {
         viewModel.ensurePlaceholdersBalancedForActivePack(context)
         if (activePack.trayImageFile == null || !activePack.trayImageFile.exists()) {
-            viewModel.setPepeSmolderTrayIconForActivePack(context)
+            viewModel.setDefaultLogoTrayIconForActivePack(context)
         }
         if (activePack.stickersMissingEmojisCount > 0) {
             viewModel.autoAssignDefaultEmojisToUnlabeledStickers()
@@ -224,14 +225,19 @@ fun PackMetadataReviewScreen(
                                 text = activePack.name,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPrimary
+                                color = TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = tr("Autor: ${activePack.publisher}", "Author: ${activePack.publisher}"),
                                 fontSize = 12.sp,
-                                color = TextSecondary
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
 
                         IconButton(
                             onClick = { showRenameDialog = true },
@@ -317,22 +323,28 @@ fun PackMetadataReviewScreen(
                             text = tr("Exportacion a WhatsApp", "WhatsApp Export"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
+                        Spacer(modifier = Modifier.width(8.dp))
                         Surface(
                             color = if (activePack.isReadyForWhatsAppExport) EmeraldPrimary.copy(alpha = 0.2f) else WarningAmber.copy(alpha = 0.2f),
-                            shape = RoundedCornerShape(4.dp)
+                            shape = RoundedCornerShape(999.dp)
                         ) {
                             Text(
                                 text = when {
-                                    activePack.isExportedToWhatsApp -> tr("Instalado (Actualizar)", "Installed (Update)")
-                                    activePack.isReadyForWhatsAppExport -> tr("Listo para exportar", "Ready to export")
-                                    else -> tr("Requisitos pendientes", "Pending requirements")
+                                    activePack.isExportedToWhatsApp -> tr("Instalado", "Installed")
+                                    activePack.isReadyForWhatsAppExport -> tr("Listo", "Ready")
+                                    else -> tr("Pendiente", "Pending")
                                 },
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 color = if (activePack.isReadyForWhatsAppExport) EmeraldLight else WarningAmber,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
@@ -614,22 +626,22 @@ fun PackMetadataReviewScreen(
                     ) {
                         OutlinedButton(
                             onClick = {
-                                val success = viewModel.setPepeSmolderTrayIconForActivePack(context)
+                                val success = viewModel.setDefaultLogoTrayIconForActivePack(context)
                                 if (success) {
-                                    Toast.makeText(context, tr("Icono Pepe Smolder aplicado.", "Pepe Smolder icon applied."), Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, tr("Logo de la app aplicado.", "App logo applied."), Toast.LENGTH_SHORT).show()
                                 }
                             },
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = EmeraldLight),
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text(text = "Pepe Smolder", fontSize = 11.sp)
+                            Text(text = tr("Logo de la app", "App Logo"), fontSize = 11.sp)
                         }
 
                         if (activePack.realStickers.isNotEmpty()) {
                             OutlinedButton(
                                 onClick = {
-                                    val success = viewModel.generateTrayIconForActivePack(context, preferPepeDefault = false)
+                                    val success = viewModel.generateTrayIconForActivePack(context, preferAppLogoDefault = false)
                                     if (success) {
                                         Toast.makeText(context, tr("Primer sticker aplicado como icono de bandeja.", "First sticker applied as tray icon."), Toast.LENGTH_SHORT).show()
                                     } else {

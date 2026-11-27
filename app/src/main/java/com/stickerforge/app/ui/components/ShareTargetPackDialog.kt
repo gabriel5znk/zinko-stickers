@@ -256,7 +256,9 @@ fun ShareTargetPackDialog(
                                             text = pack.name,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp,
-                                            color = if (isFull) TextSecondary else TextPrimary
+                                            color = if (isFull) TextSecondary else TextPrimary,
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = "${pack.count} / 30 stickers • " + if (pack.isAnimated) tr("Animado", "Animated") else tr("Estatico", "Static"),
@@ -265,6 +267,7 @@ fun ShareTargetPackDialog(
                                         )
                                     }
                                     if (!isFull) {
+                                        Spacer(modifier = Modifier.width(8.dp))
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.Send,
                                             contentDescription = null,

@@ -1481,8 +1481,6 @@ fun CreatePackDialog(
     var name by remember { mutableStateOf(defaultName) }
     var publisher by remember { mutableStateOf(defaultPublisher) }
     var isAnimated by remember { mutableStateOf(false) }
-    var showAdvancedDuration by remember { mutableStateOf(false) }
-    var maxDurationSec by remember { mutableStateOf(9.6f) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1618,62 +1616,12 @@ fun CreatePackDialog(
                     }
                 }
 
-                if (isAnimated) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    TextButton(
-                        onClick = { showAdvancedDuration = !showAdvancedDuration },
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = if (showAdvancedDuration) {
-                                tr("Ocultar opciones avanzadas", "Hide advanced options")
-                            } else {
-                                tr("Opciones avanzadas (duracion max: ${String.format(java.util.Locale.US, "%.1fs", maxDurationSec)})", "Advanced options (max duration: ${String.format(java.util.Locale.US, "%.1fs", maxDurationSec)})")
-                            },
-                            fontSize = 12.sp,
-                            color = EmeraldLight
-                        )
-                    }
-                    if (showAdvancedDuration) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(CardDark, RoundedCornerShape(8.dp))
-                                .padding(10.dp)
-                        ) {
-                            Text(
-                                text = tr("Duracion maxima por sticker: ${String.format(java.util.Locale.US, "%.1fs", maxDurationSec)}", "Max duration per sticker: ${String.format(java.util.Locale.US, "%.1fs", maxDurationSec)}"),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextPrimary
-                            )
-                            androidx.compose.material3.Slider(
-                                value = maxDurationSec,
-                                onValueChange = { raw ->
-                                    maxDurationSec = (kotlin.math.round(raw * 10f) / 10f).coerceIn(1.0f, 9.6f)
-                                },
-                                valueRange = 1.0f..9.6f,
-                                colors = androidx.compose.material3.SliderDefaults.colors(
-                                    thumbColor = AnimatedPurple,
-                                    activeTrackColor = AnimatedPurple
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Text(
-                                text = tr("WhatsApp exige menos de 10s (maximo 9.6s; minimo 1.0s para animacion fluida).", "WhatsApp requires under 10s (max 9.6s; min 1.0s for smooth animation)."),
-                                fontSize = 11.sp,
-                                color = TextSecondary
-                            )
-                        }
-                    }
-                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    val maxMs = if (isAnimated) (maxDurationSec * 1000f).toLong().coerceIn(1000L, 9600L) else 9600L
-                    onConfirm(name, publisher, isAnimated, maxMs)
+                    onConfirm(name, publisher, isAnimated, 9600L)
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
             ) {

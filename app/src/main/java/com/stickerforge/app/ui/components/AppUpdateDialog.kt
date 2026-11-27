@@ -186,7 +186,7 @@ fun AppUpdateDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 160.dp)
+                            .heightIn(max = 140.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(SurfaceDark.copy(alpha = 0.5f))
                             .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(8.dp))
@@ -269,58 +269,64 @@ fun AppUpdateDialog(
             }
         },
         confirmButton = {
-            if (readyToInstall) {
-                Button(
-                    onClick = onInstall,
-                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
-                ) {
-                    Text(tr("Instalar ahora", "Install now"), color = SurfaceDark, fontWeight = FontWeight.Bold)
-                }
-            } else if (isDownloading) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(vertical = 4.dp, horizontal = 8.dp)
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        color = EmeraldLight,
-                        strokeWidth = 2.dp
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(tr("Descargando...", "Downloading..."), color = TextSecondary, fontSize = 13.sp)
-                }
-            } else {
-                Button(
-                    onClick = onUpdate,
-                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CloudDownload,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = SurfaceDark
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(tr("Actualizar ahora", "Update now"), color = SurfaceDark, fontWeight = FontWeight.Bold)
-                }
-            }
-        },
-        dismissButton = {
-            if (!isDownloading) {
-                Column(horizontalAlignment = Alignment.End) {
-                    Row {
-                        TextButton(onClick = onDismiss) {
-                            Text(tr("Más tarde", "Later"), color = TextSecondary)
-                        }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (readyToInstall) {
+                    Button(
+                        onClick = onInstall,
+                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(tr("Instalar ahora", "Install now"), color = SurfaceDark, fontWeight = FontWeight.Bold)
+                    }
+                } else if (isDownloading) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp, horizontal = 8.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = EmeraldLight,
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(tr("Descargando...", "Downloading..."), color = TextSecondary, fontSize = 13.sp)
+                    }
+                } else {
+                    Button(
+                        onClick = onUpdate,
+                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CloudDownload,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = SurfaceDark
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(tr("Actualizar ahora", "Update now"), color = SurfaceDark, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    TextButton(
+                        onClick = onDismiss,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 2.dp)
+                    ) {
+                        Text(tr("Más tarde", "Later"), color = TextSecondary, fontSize = 13.sp)
                     }
                     TextButton(
                         onClick = onIgnoreThisVersion,
-                        modifier = Modifier.padding(top = 0.dp)
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = tr("No volver a mostrar esta versión", "Skip this version"),
                             color = TextSecondary.copy(alpha = 0.75f),
-                            fontSize = 11.sp
+                            fontSize = 12.sp
                         )
                     }
                 }

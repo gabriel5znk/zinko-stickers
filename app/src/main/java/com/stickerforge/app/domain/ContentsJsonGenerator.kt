@@ -34,7 +34,7 @@ object ContentsJsonGenerator {
             val fileName = stickerItem.processedSticker.file.name
             val emojisList = stickerItem.emojis.take(3)
             val emojisJson = emojisList.joinToString(separator = ", ") { "\"${escapeJson(it)}\"" }
-            val accessibilityText = stickerItem.effectiveSearchKeywords
+            val accessibilityText = stickerItem.effectiveSearchKeywords.take(125)
 
             sb.append("        {\n")
             sb.append("          \"image_file\": \"${escapeJson(fileName)}\",\n")

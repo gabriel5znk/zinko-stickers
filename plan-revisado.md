@@ -1,182 +1,236 @@
-# Plan revisado — Mejoras Avanzadas de Animacion, Recorte, Fondo y Concurrencia (Zinko Stickers)
-> Generado a partir de solicitud directa del usuario el 2026-11-26. Fuente: requerimientos expresados en conversacion.
-> Suposiciones hechas:
-> - Los stickers animados de WhatsApp tienen un limite maximo estricto de 9.6 segundos en la app (< 10s oficial) y 500 KB (margen seguro < 485 KB).
-> - El proyecto mantiene la restriccion tecnica de evitar librerias externas de edicion de imagen no auditadas salvo aprobacion explicita.
-> - El plan cubre la version en curso `v1.4.0` (`UNRELEASED`) o la siguiente release segun decida el usuario al implementar.
+# Plan revisado — Zinko Stickers
+> Generado y actualizado a partir de las notas, capturas y aclaraciones del usuario el 2026-11-27. Fuente: solicitud directa en conversacion.
+> Principios confirmados por el usuario:
+> - Los paquetes son solo contenedores y no tienen duracion ni velocidad propia; cada sticker animado tiene su propia duracion y ajuste de velocidad independiente (tope WhatsApp: 9.6s).
+> - La importacion de stickers animados (tanto desde galeria como desde URL) se realiza directamente a velocidad normal 1.0x y tope 9.6s, sin mostrar ajustes de velocidad previos.
+> - Los ajustes de velocidad y duracion aparecen exclusivamente al editar un sticker ya cargado (junto con el recorte en la pantalla de ajuste/edicion).
 
 ## Resumen ejecutivo
-- Puntos viables: 3
-- Puntos con matices: 3
-- Puntos que requieren decisión previa: 0 (todas confirmadas con el usuario)
+- Puntos viables: 6 (Fichas 1, 2, 3, 4, 6 y 7)
+- Puntos con matices: 3 (Fichas 5, 8 y 9)
+- Puntos que requieren decision previa: 0
 - Puntos imposibles/reemplazados: 0
-- Orden de implementación sugerido: Fase 1 (Bloqueo de concurrencia y correccion del crop automatico) -> Fase 2 (Duracion personalizada por pack + slider de velocidad 0.5x-3.0x y boton en URL) -> Fase 3 (Recorte manual en ejes X/Y) -> Fase 4 (Eliminacion opcional de fondo)
+- Orden de implementacion sugerido: Fase 1 (limpieza de flujos de creacion e importacion: fichas 1, 5 y 7) -> Fase 2 (correcciones de layout, truncamiento, alineacion y dialogo de actualizacion: fichas 2, 3, 4 y 6) -> Fase 3 (duracion real, limites logicos de sliders y preservacion/descarga de fuente hasta ~29s para edicion: ficha 8) -> Fase 4 (auditoria general de UI/UX en el resto de pantallas: ficha 9).
 
-## Decisiones confirmadas
-1. **Estrategia para eliminar fondo (Ficha 3)**: Se implementara mediante algoritmo 100% nativo y rapido basado en deteccion de color desde los bordes (flood-fill / tolerancia sin dependencias externas), aplicado inicialmente **solo a stickers estaticos**.
-2. **Encuadre tras recorte manual X/Y (Ficha 5)**: Al recortar de forma independiente los ejes X e Y formando un rectangulo no cuadrado, el contenido recortado se centrara automaticamente en el lienzo 512x512 manteniendo su proporcion con bordes transparentes (sin deformar).
-3. **Fuente para editar velocidad en stickers ya creados (Ficha 2)**: Confirmado aplicar la edicion de velocidad (`0.5x` a `3.0x`) sobre la copia base animada conservada localmente.
+## Decisiones pendientes (bloquean implementacion)
+Ninguna. Todas las definiciones de flujo han sido confirmadas por el usuario.
 
 ---
 
 ## Fichas
 
-## 1. Duracion maxima personalizada al crear un paquete animado (< 9.6s)
+## 1. Ocultar ajustes de velocidad en anadir sticker e importar por URL (solo al editar)
 
 **Estado original**: `[viable]`
-**Contexto**: Actualmente todo paquete animado usa de forma fija el techo global de 9.6 segundos (`MAX_WHATSAPP_DURATION_MS`) definido en `AnimatedWebpEncoder`, sin permitir configurar un limite menor por paquete al momento de crearlo.
-**Objetivo**: Permitir fijar opcionalmente una duracion maxima personalizada menor a 9.6 segundos al crear un paquete animado, garantizando el cumplimiento de las normas de WhatsApp.
+**Contexto**: Actualmente aparece un boton de "Ajustes de velocidad" tanto en el dialogo inicial de anadir sticker animado (`AddAnimatedMediaOptionsDialog`) como dentro del dialogo de importar desde enlace (`UrlMediaImportDialog`).
+**Objetivo**: Eliminar por completo las opciones de velocidad/duracion de ambos dialogos de entrada; tanto galeria como URL importan directamente a 1.0x (tope 9.6s), dejando los ajustes de velocidad exclusivamente al editar un sticker ya cargado (`CropScreen`).
 **Comportamiento esperado**:
-- En el dialogo de creacion de paquete, cuando se selecciona tipo "Animado", aparece una seccion plegada o secundaria de "Opciones avanzadas" con un control para fijar la duracion maxima del paquete (por ejemplo entre 1.0s y 9.6s, con 9.6s como valor por defecto).
-- El limite configurado se persiste en el modelo del paquete y en el repositorio local.
-- Todos los stickers animados que se agreguen o editen en ese paquete respetan el limite configurado sin superar nunca los 9.6s ni los 485 KB de WhatsApp, ni bajar del minimo valido de animacion (>= 500 ms y >= 2 fotogramas).
+- En `AddAnimatedMediaOptionsDialog`, solo se muestran "Elegir de la galeria", "Importar desde enlace (URL)" y "Cancelar".
+- En `UrlMediaImportDialog`, se elimina el boton y resumen de "Ajustes de velocidad"; al importar una URL animada, se procesa directamente a velocidad 1.0x con maximo 9.6s, igual que un video de galeria.
+- Al pulsar editar en cualquier sticker animado ya cargado (`CropScreen`), el usuario dispone del boton de ajustes avanzados de velocidad junto al recorte.
 **Restricciones y decisiones tomadas**:
-- El rango permitido debe acotarse estrictamente entre 1.0s y 9.6s para cumplir la especificacion de WhatsApp (al menos 2 cuadros y duracion menor a 10 segundos).
-- Los paquetes creados sin tocar opciones avanzadas conservan 9.6s por defecto.
+- No conservar ningun estado de velocidad previo en los dialogos de importacion.
 **Comprobaciones previas**:
-- Verificar en `StickerPackRepository` y `StickerPackBackupManager` que la nueva propiedad tenga valor por defecto de 9600 ms para compatibilidad hacia atras con paquetes existentes y respaldos `.zip`.
+- Verificar en `PackDetailScreen` que ningun dialogo de adicion o URL muestre `speedConfig` ni abra `VideoSpeedConfigDialog`.
 **Riesgos y mitigaciones**:
-- Paquetes con duracion maxima muy corta (ej. 1s) podrian generar pocos cuadros si el FPS es bajo -> Mantener la curva de hasta 15 FPS para clips cortos (<= 2.5s) asegurando fluidez.
-**Dependencias**: Ninguna (desbloquea el calculo proporcional de la Ficha 2).
-**Criterios de aceptación**:
-- [ ] Al crear un paquete animado se puede desplegar una opcion avanzada para fijar duracion maxima entre 1.0s y 9.6s.
-- [ ] El valor se guarda y restaura al cerrar y reabrir la app.
-- [ ] Los stickers generados dentro de ese paquete no superan la duracion maxima elegida y cumplen los requisitos de WhatsApp (< 500 KB, >= 2 fotogramas).
+- Ninguno; simplifica el flujo de importacion y unifica el comportamiento entre galeria y URL.
+**Dependencias**: Ninguna.
+**Criterios de aceptacion**:
+- [ ] `AddAnimatedMediaOptionsDialog` no muestra "Ajustes de velocidad".
+- [ ] `UrlMediaImportDialog` no muestra "Ajustes de velocidad" e importa a 1.0x (max 9.6s).
+- [ ] Al editar un sticker animado en `CropScreen`, si esta disponible el acceso a ajustes de velocidad.
 
 ---
 
-## 2. Control de velocidad con slider (0.5x - 3.0x), boton dedicado en URL y conversion de tiempos
-
-**Estado original**: `[viable con matices]`
-**Contexto**: Hoy los controles de velocidad solo existen en dialogos de importacion con chips fijos (1.0x a 3.0x), no permiten ralentizar por debajo de 1.0x, no permiten elegir una duracion objetivo menor a 9.6s, ocupan demasiado espacio en el dialogo "Importar desde enlace" y no estan disponibles al editar un sticker animado existente.
-**Objetivo**: Unificar y mejorar el selector de velocidad y duracion con un slider de 0.5x a 3.0x, botones rapidos, conversion clara entre tiempo original y tiempo del sticker resultante, acceso mediante boton en "Importar desde enlace" y disponibilidad durante la edicion de stickers animados.
-**Comportamiento esperado**:
-- El selector de velocidad incluye un slider continuo restringido estrictamente al rango `0.5x` a `3.0x` junto a los botones rapidos comunes (`0.5x`, `1.0x`, `1.5x`, `2.0x`, `3.0x`).
-- Permite configurar tambien la duracion objetivo del sticker resultante (hasta el maximo del paquete, por defecto 9.6s, pudiendo ser menor).
-- Muestra en tiempo real la conversion matematica clara: duracion del sticker resultante, duracion equivalente que tomara del video o GIF original (por ejemplo, 9.6s a `0.5x` toma `4.8s` del original; a `2.0x` toma `19.2s`; a `3.0x` toma `28.8s`) y proporcion de velocidad.
-- En el dialogo "Importar desde enlace", se retiran las opciones expandidas de velocidad y en su lugar aparece un boton **"Ajustes de velocidad"** en la parte inferior; al pulsarlo se abre el modal con el slider, presets y conversiones.
-- En la edicion de stickers animados (`CropScreen`), se habilita este mismo selector de velocidad para poder reajustar la velocidad del sticker animado.
-- En `AnimatedWebpEncoder`, el muestreo y la duracion por fotograma soportan factores `< 1.0x` (ralentizacion hasta `0.5x`) respetando la cadencia fluida y el limite de 70 fotogramas y < 485 KB.
-**Restricciones y decisiones tomadas**:
-- El slider queda acotado estrictamente entre `0.5` y `3.0`.
-- Al usar velocidad `0.5x`, los datos tomados del video original son la mitad de la duracion final del sticker, por lo que no requiere ampliar el limite de descarga rapida en YouTube.
-**Comprobaciones previas**:
-- Revisar en `AnimatedWebpEncoder` que las validaciones de `speedMultiplier` actualmente acotadas a `1.0f..3.0f` pasen a aceptar `0.5f..3.0f` tanto en decodificacion por `MediaCodec` como en `MediaMetadataRetriever` y en GIF/WebP animado.
-**Riesgos y mitigaciones**:
-- Ralentizar a `0.5x` reduce a la mitad la cantidad de cuadros originales disponibles por segundo -> Interpolar o distribuir la cadencia de cuadros sin caer por debajo de los limites fluidos ni superar 9.6s.
-**Dependencias**: Depende de la Ficha 1 (para tomar el tope maximo del paquete) y de la Decision pendiente 3.
-**Criterios de aceptación**:
-- [ ] El slider de velocidad va exclusivamente de `0.5` a `3.0` y coexiste con los botones rapidos (`0.5x`, `1.0x`, `2.0x`, `3.0x`).
-- [ ] Se muestra la conversion en segundos entre el tiempo tomado del original, la velocidad y la duracion resultante del sticker (permitiendo duraciones menores al maximo).
-- [ ] En "Importar desde enlace" solo aparece el boton "Ajustes de velocidad" que abre la configuracion al pulsarlo.
-- [ ] Al editar un sticker animado se puede ajustar su velocidad y guardar el resultado correctamente.
-
----
-
-## 3. Opcion simple y rapida de eliminar fondo en stickers (desactivada por defecto)
-
-**Estado original**: `[viable con matices]`
-**Contexto**: Actualmente los stickers respetan la transparencia existente de la imagen o video de origen, pero no existe ninguna herramienta dentro de la app para quitar el fondo a una imagen con fondo opaco.
-**Objetivo**: Ofrecer una opcion manual, simple y rapida para eliminar el fondo de un sticker cuando el usuario lo solicite, manteniendo el comportamiento actual intacto por defecto.
-**Comportamiento esperado**:
-- La eliminacion de fondo esta desactivada por defecto al importar o abrir el editor.
-- Dentro de la pantalla de edicion/recorte existe una accion clara (por ejemplo, un boton o interruptor "Quitar fondo") que procesa la eliminacion de fondo bajo demanda.
-- Si el resultado no convence al usuario, puede deshacer/restablecer antes de guardar.
-**Restricciones y decisiones tomadas**:
-- Sujeta a la Decision pendiente 1 (algoritmo nativo rapido de bordes/tolerancia vs ML Kit Subject Segmentation y alcance estatico vs animado).
-- En caso de requerir dependencia externa (ML Kit), debera validarse previamente mediante la skill `scan_dependencies`.
-**Comprobaciones previas**:
-- Confirmar la Decision pendiente 1 con el usuario antes de iniciar la implementacion.
-**Riesgos y mitigaciones**:
-- Un algoritmo simple de bordes puede fallar en fondos con mucho ruido o gradientes -> Incluir un control minimo de tolerancia o opcion clara de deshacer si se opta por la via nativa; o usar segmentacion de sujeto si se aprueba ML Kit.
-- Procesar eliminacion de fondo frame por frame en stickers animados puede ser lento -> Limitar inicialmente a estaticos o advertir tiempo si se aplica a animados.
-**Dependencias**: Bloqueada por la Decision pendiente 1.
-**Criterios de aceptación**:
-- [ ] Por defecto ningun sticker sufre eliminacion automatica de fondo.
-- [ ] El usuario puede activar la eliminacion de fondo de forma simple y rapida desde la edicion y previsualizar el resultado con transparencia.
-- [ ] Existe forma de revertir el cambio antes de guardar.
-
----
-
-## 4. Prevencion de operaciones concurrentes conflictivas (importacion y recorte)
+## 2. Corregir truncamiento en la barra superior de paquete abierto
 
 **Estado original**: `[viable]`
-**Contexto**: En la inspeccion actual del codigo (`StickerViewModel`), `isProcessing`, `editingSticker` y `packs` comparten un estado unico sin bloqueo mutuo. Si el usuario lanza una descarga/importacion por URL y al mismo tiempo abre el recorte de otro sticker (o dispara varios recortes/guardados seguidos), ambas corrutinas compiten por `isProcessing`, pueden cerrar o sobrescribir el indicador de progreso de la otra y producen condiciones de carrera al guardar `packs_metadata.json`.
-**Objetivo**: Diagnosticar y prevenir que el usuario pueda ejecutar operaciones de procesamiento simultaneo incompatibles (importar URL/medios mientras recorta o recortar multiples stickers a la vez).
+**Contexto**: En la pantalla de detalle de paquete (`PackDetailScreen`), la barra superior (`TopAppBar`) coloca cinco iconos de accion simultaneos a la derecha (enlace, vista previa, metadatos/exportar, renombrar, eliminar), dejando tan poco ancho disponible al titulo que el nombre y subtitulo se cortan en textos ilegibles como `'k'` / `'Ani'`.
+**Objetivo**: El titulo del paquete y su subtitulo (tipo animado/estatico, autor y conteo) deben leerse con claridad sin cortarse en fragmentos de dos o tres letras.
 **Comportamiento esperado**:
-- Mientras haya una operacion de procesamiento activa (`isProcessing == true`, ya sea descarga por URL, importacion de galeria o guardado de recorte), se bloquea el inicio de otra operacion conflictiva:
-  - No se puede abrir la pantalla de recorte de otro sticker ni guardar un segundo recorte mientras hay un procesamiento en curso.
-  - No se pueden lanzar nuevas importaciones de URL, galeria o medios compartidos mientras ya hay una tarea procesando, mostrando un aviso claro si se intenta.
-- Los botones de accion que disparan procesamiento muestran estado deshabilitado o indicador de ocupado de forma consistente en `PackDetailScreen`, `CropScreen` y `MainActivity`.
-- En el ViewModel, las funciones de entrada (`startEditingSticker`, `saveEditedCrop`, `addUrlMediaToPack`, `addImagesToPack`) validan internamente que no haya otro procesamiento activo antes de lanzar una nueva corrutina.
+- En pantallas de ancho estandar (360dp-412dp), el titulo del paquete muestra su nombre con elipsis limpia al final si excede una linea, sin comprimirse a 1-3 caracteres.
+- Las acciones menos frecuentes ("Renombrar pack" y "Eliminar pack") se agrupan en un menu contextual de tres puntos (`MoreVert`), dejando en la barra superior maximo 3 acciones directas de flujo.
+- No debe quedar texto partido en dos lineas dentro de la zona de titulo de la barra superior.
 **Restricciones y decisiones tomadas**:
-- Se prefiere bloqueo preventivo limpio con retroalimentacion visual clara antes que colas complejas en segundo plano, reduciendo riesgo de corrupcion de archivos o saturacion de memoria (`MediaCodec` / bitmaps 512x512).
+- Priorizar en barra superior acciones directas de flujo y mover acciones de administracion ("Renombrar", "Eliminar") al menu desplegable.
 **Comprobaciones previas**:
-- Revisar todos los puntos de entrada que llaman a `startEditingSticker`, `saveEditedCrop`, `addUrlMediaToPack`, `addImagesToPack` y `addImagesToActivePack` (incluyendo `PackPreviewScreen` y `MainActivity`).
+- Medir en `PackDetailScreen` el ancho disponible del `title` frente a los `actions` en `TopAppBar`.
 **Riesgos y mitigaciones**:
-- Si una tarea falla con excepcion no controlada y no resetea `isProcessing = false`, la app quedaria bloqueada -> Asegurar bloques `try/finally` en todas las corrutinas de procesamiento del ViewModel.
-**Dependencias**: Ninguna (conviene implementarla en la primera fase).
-**Criterios de aceptación**:
-- [ ] Es imposible iniciar la edicion/recorte de un sticker mientras se esta procesando una URL u otro sticker.
-- [ ] Es imposible disparar dos guardados de recorte o dos importaciones pesadas simultaneamente.
-- [ ] Ante cualquier error en una tarea, `isProcessing` vuelve siempre a `false` evitando bloqueos permanentes.
+- Ocultar demasiado una accion usada -> mantener etiquetas claras en espanol e ingles dentro del menu desplegable.
+**Dependencias**: Ninguna.
+**Criterios de aceptacion**:
+- [ ] En ancho de telefono estandar (~360dp), el titulo y tipo de pack no se cortan a fragmentos como `'k Ani'`.
+- [ ] Todas las acciones anteriores siguen accesibles desde la barra superior o su menu de desbordamiento.
 
 ---
 
-## 5. Recorte manual independiente en ejes X e Y (ademas del zoom)
-
-**Estado original**: `[viable con matices]`
-**Contexto**: Actualmente `CropParameters` y `CropScreen` solo permiten escalado uniforme (`scale`), desplazamiento (`offsetX`, `offsetY`) y rotacion (`rotationDegrees`). Si una imagen o video tiene elementos no deseados solo en los laterales (eje X) o solo arriba/abajo (eje Y), el usuario no puede recortarlos sin hacer zoom uniforme sobre toda la imagen.
-**Objetivo**: Permitir recortes manuales independientes en los ejes X e Y (recorte rectangular exacto), manteniendo ademas el modo actual de zoom, desplazamiento y rotacion.
-**Comportamiento esperado**:
-- En `CropScreen`, el usuario puede usar tanto el zoom/paneo/rotacion tradicional como un modo o controles de **Recorte exacto (X / Y)** (por ejemplo, bordes arrastrables o controles horizontales/verticales independientes para recortar izquierda/derecha y arriba/abajo).
-- Los limites del recorte X/Y se almacenan en `CropParameters` (con valores por defecto equivalentes a sin recorte para compatibilidad retroactiva) y se persisten en `StickerPackRepository`.
-- Tanto `StickerProcessor` (estaticos) como `AnimatedWebpEncoder` (animados) aplican el recorte exacto en X/Y sobre el origen antes de generar el lienzo final 512x512.
-- La vista previa en `CropScreen` refleja en tiempo real exactamente que zona queda recortada y que zona se descarta.
-**Restricciones y decisiones tomadas**:
-- Sujeta a confirmacion de la Decision pendiente 2 sobre el encuadre resultante en el lienzo 512x512 (centrado con transparencia manteniendo proporcion).
-- Debe funcionar de forma no destructiva tanto para stickers estaticos como animados.
-**Comprobaciones previas**:
-- Verificar la serializacion de `crop_params` en `StickerPackRepository` y `StickerPackBackupManager` para mantener compatibilidad con respaldos antiguos.
-**Riesgos y mitigaciones**:
-- Conflicto de gestos tactiles entre `detectTransformGestures` (zoom/paneo) y el arrastre de bordes de recorte -> Separar claramente el modo de interaccion (conmutador "Mover/Zoom" vs "Recortar X/Y") o manejar areas de arrastre dedicadas en los bordes del marco de recorte.
-**Dependencias**: Depende de la Decision pendiente 2 y se recomienda coordinar con la Ficha 6 (ambas tocan `CropScreen` y `CropParameters`).
-**Criterios de aceptación**:
-- [ ] El usuario puede recortar independientemente los margenes izquierdo/derecho (eje X) y superior/inferior (eje Y), ademas de seguir pudiendo hacer zoom y rotar.
-- [ ] El recorte guardado coincide visualmente con la vista previa tanto en stickers estaticos como en animados.
-- [ ] Los stickers existentes sin recorte X/Y siguen cargando y editandose sin errores.
-
----
-
-## 6. Correccion del crop automatico que deja margenes invisibles en stickers de URL (ej. TikTok)
+## 3. Evitar colision entre autor largo y contador de stickers en resumen del paquete
 
 **Estado original**: `[viable]`
-**Contexto**: Se reporta que en ciertos stickers importados desde URL (como `https://vt.tiktok.com/ZSpmusK3R/`), el ajuste automatico (`FIT_WIDTH` / `FIT_HEIGHT` en `CropScreen`) deja pixeles/margenes transparentes en los 4 costados. En la inspeccion del codigo se observo que:
-1. Para stickers animados, `CropScreen` llama a `StickerProcessor.loadSampledBitmap` sobre el WebP animado base (`512x512`), lo cual decodifica un unico fotograma (generalmente el primero) en lugar de calcular la caja delimitadora combinada de la animacion o sobre las dimensiones reales del contenido.
-2. En videos de redes sociales con bordes negros semi-transparentes o compresion, un umbral fijo bajo (`alphaThreshold = 10`) o una discrepancia entre las dimensiones del archivo base y el calculo de escala/traslacion en `CropScreen` impide que `FIT_WIDTH` y `FIT_HEIGHT` ajusten al borde real del contenido util.
-**Objetivo**: Diagnosticar y corregir el calculo de `findContentBounds` y la aplicacion de `FIT_WIDTH` / `FIT_HEIGHT` en `CropScreen` para eliminar margenes residuales en stickers estaticos y animados importados desde URL.
+**Contexto**: En la tarjeta superior de resumen de `PackDetailScreen` (donde se muestra el nombre del pack, "Autor: ... • Animado (WebP)" y a la derecha "4 / 30 stickers"), la columna izquierda no limita su ancho respecto al indicador numerico derecho, provocando que un autor largo casi toque "stickers".
+**Objetivo**: Mantener separacion visual fija y legible entre la informacion del autor/tipo y el contador de stickers sin importar la longitud del autor o nombre del pack.
 **Comportamiento esperado**:
-- Al detectar los limites de contenido en un sticker animado, se evalua correctamente el contenido util (sin depender de un primer fotograma potencialmente vacio/oscuro o de un umbral de alfa demasiado permisivo).
-- Al pulsar "Ajustar a lo Ancho" o "Ajustar a lo Alto", la escala y el desplazamiento calculados alinean exactamente el contenido util con los bordes del lienzo 512x512 sin dejar franjas vacias en los cuatro costados.
-- El comportamiento observado en la vista previa de `CropScreen` coincide pixel a pixel con el resultado exportado por `StickerProcessor` y `AnimatedWebpEncoder`.
+- La columna izquierda ocupa el ancho flexible disponible con separacion minima garantizada respecto al contador derecho.
+- Si el nombre del autor es largo, se trunca limpiamente con elipsis sin acercarse al bloque de conteo.
+- El contador derecho ("4 / 30 stickers") se mantiene compacto y alineado sin partirse ni comprimirse.
 **Restricciones y decisiones tomadas**:
-- No romper el comportamiento actual en los stickers donde el ajuste automatico ya funciona correctamente.
-- Mantener la deteccion en segundo plano (`Dispatchers.IO`) para no bloquear la UI.
+- Aplicar peso flexible en el bloque izquierdo, `Spacer` explicito y truncamiento con elipsis.
 **Comprobaciones previas**:
-- Inspeccionar el bloque completo de calculo de escala y traslacion para `CropAutoFitMode.FIT_WIDTH` y `FIT_HEIGHT` en `CropScreen.kt`, comparandolo con la matriz de transformacion de `AnimatedWebpEncoder.processAnimatedMedia` y `StickerProcessor.processBitmap`.
-- Probar con el caso reportado (`https://vt.tiktok.com/ZSpmusK3R/`) o con un WebP animado de dimensiones no cuadradas con margenes transparentes para reproducir el fallo antes de corregir.
+- Revisar la tarjeta de resumen en `PackDetailScreen` y validar tambien las tarjetas en `PackListScreen`.
 **Riesgos y mitigaciones**:
-- Subir demasiado `alphaThreshold` podria recortar bordes suaves/sombras reales del sticker -> Usar un umbral equilibrado o analizar la fila/columna entera evitando que un solo pixel aislado de ruido frene el escaneo.
-**Dependencias**: Ninguna (conviene resolverla antes o junto a la Ficha 5).
-**Criterios de aceptación**:
-- [ ] En stickers importados desde URL (incluyendo videos verticales/horizontales de TikTok), "Ajustar Ancho" y "Ajustar Alto" eliminan los margenes transparentes residuales sin dejar bordes vacios.
-- [ ] La vista previa en `CropScreen` coincide exactamente con el sticker guardado final.
-- [ ] Existen pruebas unitarias cubriendo `findContentBounds` con ruido semi-transparente y pixeles aislados en bordes.
+- Que el contador derecho se parta en dos lineas en pantallas estrechas -> reservar su ancho minimo sin compresion.
+**Dependencias**: Ninguna.
+**Criterios de aceptacion**:
+- [ ] Con un autor de 40+ caracteres, existe un margen minimo visible entre el autor y el contador de stickers.
+- [ ] El contador "X / 30 stickers" se muestra alineado y sin solapamientos en espanol e ingles.
+
+---
+
+## 4. Corregir alineacion y tamano de la etiqueta de estado en Exportacion a WhatsApp
+
+**Estado original**: `[viable]`
+**Contexto**: En `PackMetadataReviewScreen`, dentro de la tarjeta "Exportacion a WhatsApp", la etiqueta de estado ("Instalado (Actualizar)", "Listo para exportar", "Requisitos pendientes") comparte una fila horizontal con el titulo "Exportacion a WhatsApp". Cuando el texto es largo, la etiqueta se envuelve en dos lineas, crece en altura, queda desalineada y roza el titulo.
+**Objetivo**: La cabecera de la tarjeta de exportacion debe verse limpia, alineada y proporcionada, sin que el badge de estado toque el titulo ni se deforme en varias lineas.
+**Comportamiento esperado**:
+- El titulo "Exportacion a WhatsApp" y la etiqueta de estado mantienen separacion clara y alineacion vertical centrada.
+- La etiqueta de estado se presenta como pildora compacta de una sola linea (por ejemplo "Instalado", "Listo", "Pendiente"), sin envolver texto en bloques altos.
+- Los botones principales debajo ("Actualizar en WhatsApp" y "Simular Chat / Vista Previa de WhatsApp") mantienen jerarquia visual clara y espaciado uniforme.
+**Restricciones y decisiones tomadas**:
+- Usar textos concisos de una linea para el badge de estado (ya que el boton principal debajo indica explicitamente "Actualizar en WhatsApp" o "Anadir a WhatsApp") y reservar peso flexible para el titulo.
+**Comprobaciones previas**:
+- Revisar los tres estados posibles del badge en `PackMetadataReviewScreen` en ambos idiomas.
+**Riesgos y mitigaciones**:
+- Perder contexto de actualizacion -> el propio boton principal de la tarjeta ya indica "Actualizar en WhatsApp".
+**Dependencias**: Ninguna.
+**Criterios de aceptacion**:
+- [ ] En todos los estados y en ambos idiomas, el badge se mantiene en una linea y con separacion minima respecto al titulo.
+- [ ] Ningun elemento de la cabecera toca o se superpone con otro.
+
+---
+
+## 5. Compactar advertencia de 9.6 segundos en importacion por URL mediante icono informativo flotante
+
+**Estado original**: `[viable con matices]`
+**Contexto**: En `UrlMediaImportDialog` (`PackDetailScreen`), existe un recuadro ambar extenso que explica la limitacion de 10 segundos de WhatsApp (9.6s en la app). Este bloque ocupa demasiado espacio vertical.
+**Objetivo**: Reemplazar el bloque extenso por una insignia compacta en una linea (ej. "Solo 9.6s") junto a un icono de informacion; al pulsar el icono, se muestra la explicacion completa en un elemento flotante.
+**Comportamiento esperado**:
+- Dentro del dialogo de importacion por URL se muestra una fila o chip discreto (por ejemplo, "Solo primeros 9.6s" con un icono de informacion pulsable).
+- Al pulsar el icono de informacion, se despliega un popup o sub-dialogo flotante legible con la explicacion completa del limite de tiempo de WhatsApp.
+- Al cerrar el elemento flotante, el usuario continua en el dialogo de URL sin perder el enlace ingresado.
+**Restricciones y decisiones tomadas**:
+- Activar la explicacion flotante por toque/clic (no solo long-press) mediante un sub-dialogo ligero o `DropdownMenu`/`Popup` que no se recorte dentro del `AlertDialog`.
+**Comprobaciones previas**:
+- Verificar que el popup flotante no quede recortado por los bordes del dialogo padre en pantallas de 360dp.
+**Riesgos y mitigaciones**:
+- Recorte en `Popup` dentro de `AlertDialog` -> usar un dialogo flotante compacto o `DropdownMenu` bien anclado.
+**Dependencias**: Ninguna.
+**Criterios de aceptacion**:
+- [ ] El dialogo de importacion por URL ya no muestra el recuadro multilinea permanente de advertencia.
+- [ ] Se muestra la referencia compacta a 9.6s con un icono de informacion pulsable.
+- [ ] Al pulsar el icono se visualiza la explicacion completa de forma flotante y cerrable.
+
+---
+
+## 6. Corregir separacion y visibilidad de botones en el actualizador in-app
+
+**Estado original**: `[viable]`
+**Contexto**: En `AppUpdateDialog`, los botones usan los slots `confirmButton` ("Actualizar ahora") y `dismissButton` (columna con "Mas tarde" y "No volver a mostrar esta version") de `AlertDialog`. En pantallas bajas, Material 3 separa demasiado ambos slots y el boton "No volver a mostrar esta version" queda cortado fuera de pantalla.
+**Objetivo**: Todos los botones del dialogo de actualizacion ("Actualizar ahora", "Mas tarde" y "No volver a mostrar esta version") deben verse completos, agrupados de forma compacta y sin recortarse en ningun dispositivo.
+**Comportamiento esperado**:
+- El boton principal ("Actualizar ahora" o "Instalar ahora") y las acciones secundarias ("Mas tarde" y "No volver a mostrar esta version") se agrupan en una unica columna compacta con espaciado controlado.
+- Si el changelog es largo, su recuadro hace scroll interno sin empujar los botones fuera de la pantalla.
+- Durante la descarga, el indicador de progreso reemplaza limpiamente los botones.
+**Restricciones y decisiones tomadas**:
+- Renderizar la zona de acciones en un bloque unificado en lugar de dividir los 3 botones entre `confirmButton` y `dismissButton` de `AlertDialog`.
+**Comprobaciones previas**:
+- Probar visualmente el layout en alturas compactas (~640dp) y con notas de release extensas.
+**Riesgos y mitigaciones**:
+- Que el recuadro de notas crezca demasiado -> mantener altura maxima acotada con scroll interno.
+**Dependencias**: Ninguna.
+**Criterios de aceptacion**:
+- [ ] Los tres botones son completamente visibles sin recortarse en dispositivos compactos.
+- [ ] No existe separacion vertical desproporcionada entre el boton principal y los secundarios.
+
+---
+
+## 7. Eliminar opciones avanzadas de duracion/velocidad al crear un paquete (el pack es solo contenedor)
+
+**Estado original**: `[viable]`
+**Contexto**: En `PackListScreen`, dentro de `CreatePackDialog` ("Nuevo Paquete de Stickers"), cuando el usuario elige tipo "Animado" aparece un desplegable "Opciones avanzadas (duracion max: 9.6s)". Ademas, la UI de velocidad arrastra referencias a un "tope del pack". Como confirmo el usuario, los paquetes son solo contenedores y no tienen duracion ni velocidad; cada sticker animado es independiente.
+**Objetivo**: Eliminar las opciones avanzadas de duracion/velocidad del dialogo de creacion de paquetes y desligar la UI de edicion de sticker de cualquier concepto de "tope del pack".
+**Comportamiento esperado**:
+- Al crear un paquete (estatico o animado), unicamente se solicita nombre del paquete, autor y tipo (estatico/animado).
+- En la edicion de un sticker (`VideoSpeedConfigDialog` en `CropScreen`), las referencias al limite maximo siempre hablan del limite estricto de WhatsApp (9.6s), sin mencionar "tope pack".
+**Restricciones y decisiones tomadas**:
+- Conservar compatibilidad interna de serializacion si existe `maxDurationMs` en modelos antiguos, pero no exponerlo ni aplicarlo como restriccion de UI al crear paquetes ni al editar stickers.
+**Comprobaciones previas**:
+- Localizar todas las apariciones de `maxDurationMs` y `tope pack` en `PackListScreen`, `VideoSpeedSelector` y `CropScreen`.
+**Riesgos y mitigaciones**:
+- Romper deserializacion de respaldos ZIP antiguos -> mantener lectura segura por defecto en `StickerPack` sin mostrarlo en UI.
+**Dependencias**: Ninguna.
+**Criterios de aceptacion**:
+- [ ] El dialogo "Nuevo Paquete de Stickers" no muestra "Opciones avanzadas" ni sliders al elegir "Animado".
+- [ ] `VideoSpeedConfigDialog` no muestra textos de "tope pack" y usa el limite de WhatsApp (9.6s) por sticker.
+
+---
+
+## 8. Corregir duracion real al editar, limites logicos de sliders y fuente de hasta ~29s
+
+**Estado original**: `[viable con matices]`
+**Contexto**: En `VideoSpeedConfigDialog` (captura 7), aun eligiendo `3.00x` y duracion maxima `9.6s` (que deberia capturar hasta `28.8s` del original), la vista previa muestra `Duracion real: 3.2s (70 cuadros)`. Esto ocurre porque:
+1. Al importar un video (de galeria o URL), la app descarta el video fuente y guarda `baseFile` ya codificado a `9.6s` (`1.0x`), por lo que al editarlo despues en `CropScreen` solo existen `9.6s` de origen (`9.6s / 3.0x = 3.2s`).
+2. En descargas de URL (como YouTube), la descarga rapida de 2.5 MB solo obtiene los primeros ~10s, insuficiente si luego el usuario edita el sticker y lo acelera hasta `3.0x` (lo cual requiere hasta `28.8s` -> ~29s de video original).
+3. Los sliders de velocidad (`0.5x - 3.0x`) y duracion maxima (`0.5s - 9.6s`) permiten combinaciones imposibles respecto a la duracion real del video origen disponible (por ejemplo, mostrar tope `9.6s` a `3.0x` cuando el origen solo dura `9.6s` o `6s`).
+**Objetivo**: Preservar hasta ~29s del medio fuente al importar (galeria y URL) para que al editar un sticker a mayor velocidad pueda aprovechar hasta 28.8s reales, hacer que los sliders bloqueen/acoten combinaciones imposibles segun la duracion real del origen, y mostrar siempre la duracion real exacta.
+**Comportamiento esperado**:
+- Al importar un video por URL, si la plataforma/CDN lo permite, se descarga una ventana suficiente para cubrir al menos los primeros ~29 segundos (o el video completo si dura menos), manteniendo el corte seguro de descarga para no bajar videos largos enteros (ej. videos de minutos u horas).
+- Al guardar un sticker animado importado (de galeria o URL), se conserva la fuente base suficiente (hasta ~29s de origen) para que al pulsar "Editar" en `CropScreen` y subir velocidad hasta `3.0x`, el sticker pueda durar hasta `9.6s` reales en lugar de quedarse en `3.2s`.
+- En `VideoSpeedConfigDialog`, conocida la duracion real del origen disponible (`D_origen`):
+  - La duracion maxima alcanzable a una velocidad `v` nunca puede superar `min(9.6s, D_origen / v)`.
+  - Si el usuario mueve la velocidad o la duracion maxima, los limites efectivos de los sliders se acotan dinamicamente (o bloquean el exceso imposible) indicando con claridad el maximo posible para ese video.
+  - La vista previa en vivo y el archivo WebP final coinciden en duracion real y cuadros.
+**Restricciones y decisiones tomadas**:
+- No descargar videos enteros de varios minutos u horas desde URL; limitar la ventana de descarga por rango a lo necesario para ~29s iniciales (con reduccion progresiva si la CDN rechaza rangos grandes).
+- Respetar en todo momento los limites estrictos de WhatsApp al guardar (< 10s, max 9.6s de salida, < 485 KB).
+**Comprobaciones previas**:
+- Verificar como se crea `baseFile` al importar desde galeria y URL en `StickerViewModel`, y como `CropScreen` carga los fotogramas de vista previa.
+- Revisar el calculo de `computePlaybackPlan` en `AnimatedWebpEncoder` frente a fuentes de hasta ~29s.
+**Riesgos y mitigaciones**:
+- Mayor uso de almacenamiento interno por guardar ~29s de base por sticker animado -> guardar una version comprimida/optimizada o limpiar al eliminar el sticker/pack, y no superar el limite razonable de cuadros/resolucion (512px) en la base.
+- Que en stickers antiguos (ya importados antes de este cambio con solo 9.6s) no haya 29s -> los limites logicos de los sliders detectan automaticamente que `D_origen` es 9.6s y acotan la salida maxima a `3.2s` a `3.0x` sin mentirle al usuario.
+**Dependencias**: Ficha 1 y Ficha 7.
+**Criterios de aceptacion**:
+- [ ] Al importar un video de >= 29s (galeria o URL) y luego editarlo a `3.0x` con salida `9.6s`, la vista previa y el sticker final duran ~9.6s aprovechando ~28.8s del original.
+- [ ] Si el origen dura menos (ej. 9.6s o 5s), los sliders y limites bloquean/acotan el maximo alcanzable evitando combinaciones imposibles.
+- [ ] Al eliminar un sticker o paquete, tambien se limpia su archivo fuente base si existe.
+- [ ] Pruebas unitarias actualizadas validando los calculos de duracion, limites logicos y `PlaybackPlan`.
+
+---
+
+## 9. Revision general de UI/UX y consistencia visual en toda la app
+
+**Estado original**: `[viable con matices]`
+**Contexto**: El usuario solicita una revision transversal de botones, alineaciones, textos cortados y ergonomia en el resto de pantallas y dialogos para mantener una interfaz simple, directa, comoda y limpia.
+**Objetivo**: Detectar y corregir inconsistencias menores de espaciado, textos sin elipsis, botones apretados o dialogos sin scroll en las demas pantallas de la app.
+**Comportamiento esperado**:
+- Revisar `PackListScreen`, `PackDetailScreen`, `PackMetadataReviewScreen`, `PackPreviewScreen`, `CropScreen`, `StickerPreviewScreen` y dialogos (`ShareTargetPackDialog`, `MoveStickerDialog`, `StickerMetadataDialog`, `ExportBackupDialog`) en ancho compacto (~360dp) y en ambos idiomas (ES/EN).
+- Corregir filas con multiples textos sin `weight(1f)`, botones con saltos de linea innecesarios, badges desalineados y dialogos altos sin `verticalScroll`.
+- Mantener la identidad visual actual sin redisenos innecesarios.
+**Restricciones y decisiones tomadas**:
+- Cambios puntuales de layout, padding, elipsis y scroll; sin alterar flujos funcionales fuera de las fichas anteriores.
+**Comprobaciones previas**:
+- Auditar cada pantalla buscando `Row` sin pesos flexibles, `TopAppBar` saturados y `AlertDialog` sin scroll.
+**Riesgos y mitigaciones**:
+- Regresiones visuales -> probar compilacion y revisar ambos idiomas tras los ajustes.
+**Dependencias**: Conviene ejecutar despues de las fichas 1 a 8.
+**Criterios de aceptacion**:
+- [ ] Todos los dialogos largos cuentan con scroll vertical seguro y botones visibles.
+- [ ] No hay textos de botones, titulos o badges cortados ni colisionando en pantallas de 360dp en ES y EN.
+- [ ] Compilacion y suite completa de pruebas unitarias pasan sin errores.
 
 ---
 
 ## Anexo: cambios respecto al plan original
-- Punto "hacer dos cosas al mismo tiempo como procesar URL y recortar otro" -> Confirmado mediante inspeccion que `StickerViewModel` tiene un estado unico compartido (`isProcessing`, `editingSticker`, `packs`) con condicion de carrera real; convertido en la Ficha 4 con bloqueo preventivo y `try/finally`.
-- Punto "crop automatico deja pixeles invisibles en `vt.tiktok.com/ZSpmusK3R/`" -> Enriquecido en la Ficha 6 con los hallazgos de inspeccion en `CropScreen` (decodificacion de fotograma unico sobre WebP animado 512x512 y discrepancia posible entre `detectedBounds` y la matriz de transformacion).
-- Punto "eliminar fondo simple y rapida" -> Marcado con Decision pendiente 1 debido a la restriccion de `techContext.md` sobre librerias de terceros no auditadas y el impacto en rendimiento si se aplicara a animados.
-- Punto "slider de velocidad 0.5 a 3.0 y boton de ajustes en URL" -> Dividido en Ficha 1 (tope personalizado por paquete) y Ficha 2 (slider, boton dedicado en URL, conversion de tiempos y edicion en animados) para separar la configuracion del paquete de la configuracion por sticker.
+- Aclaracion sobre paquetes y duracion: Se elimino la decision pendiente en **Ficha 7**; los paquetes son contenedores sin duracion ni velocidad, y `VideoSpeedConfigDialog` pasa a referirse unicamente al limite de WhatsApp (9.6s) por sticker.
+- Aclaracion sobre flujo de velocidad en importacion: Se actualizo **Ficha 1** para quitar "Ajustes de velocidad" tanto de `AddAnimatedMediaOptionsDialog` como de `UrlMediaImportDialog`; ambas entradas importan directamente a 1.0x (max 9.6s) y la edicion de velocidad queda exclusivamente en `CropScreen`.
+- Ajuste en **Ficha 8**: Se incorporo la necesidad de conservar hasta ~29s de origen al importar (galeria y URL) para que la edicion posterior en `CropScreen` a 3.0x pueda alcanzar 9.6s reales, junto con el acotamiento logico de los sliders segun la duracion real disponible.

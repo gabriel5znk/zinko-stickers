@@ -278,6 +278,7 @@ class StickerViewModel(
     }
 
     fun deletePack(packId: String) {
+        _uiState.value.packs.firstOrNull { it.id == packId }?.stickers?.forEach { deleteStickerSourceFile(it) }
         _uiState.update { state ->
             val updatedPacks = state.packs.filterNot { it.id == packId }
             val nextActiveId = if (state.activePackId == packId) {
@@ -296,6 +297,9 @@ class StickerViewModel(
 
     fun deletePacks(packIds: Set<String>) {
         if (packIds.isEmpty()) return
+        _uiState.value.packs.filter { it.id in packIds }.forEach { pack ->
+            pack.stickers.forEach { deleteStickerSourceFile(it) }
+        }
         _uiState.update { state ->
             val updatedPacks = state.packs.filterNot { it.id in packIds }
             val nextActiveId = if (state.activePackId in packIds) {
@@ -468,9 +472,7 @@ class StickerViewModel(
                     )
                     if (processed != null) {
                         val baseFile = if (isAnim) {
-                            val bf = File(context.filesDir, "stickers/base_${processed.file.name}")
-                            try { processed.file.copyTo(bf, overwrite = true) } catch (ignored: Exception) {}
-                            bf
+                            preserveAnimatedSourceFile(context, uri, processed.file)
                         } else null
 
                         processedItems.add(
@@ -560,7 +562,7 @@ class StickerViewModel(
                 }
 
                 val processed = withContext(Dispatchers.IO) {
-                    val p = StickerProcessor.processImage(
+                    StickerProcessor.processImage(
                         context = context,
                         sourceUri = Uri.fromFile(mediaResult.file),
                         cropParameters = CropParameters(),
@@ -568,16 +570,15 @@ class StickerViewModel(
                         speedConfig = speedConfig,
                         packMaxDurationMs = currentPack.effectiveMaxDurationMs
                     )
-                    try { mediaResult.file.delete() } catch (ignored: Exception) {}
-                    p
                 }
 
                 if (processed != null) {
-                    val defaultName = when {
+                    val baseDefaultName = when {
                         !mediaResult.username.isNullOrBlank() -> "${mediaResult.platform.localizedName()} @${mediaResult.username}"
                         !mediaResult.title.isNullOrBlank() -> "${mediaResult.platform.localizedName()} ${mediaResult.title.take(24)}".trim()
                         else -> "${mediaResult.platform.localizedName()} Sticker ${currentPack.count + 1}"
                     }
+                    val defaultName = "$baseDefaultName URL=${url.trim()}"
 
                     val defaultAccessibility = buildString {
                         append(mediaResult.platform.displayName.lowercase())
@@ -592,10 +593,11 @@ class StickerViewModel(
                     }.trim().take(125)
 
                     val baseFile = if (willBeAnimated) {
-                        val bf = File(context.filesDir, "stickers/base_${processed.file.name}")
-                        try { processed.file.copyTo(bf, overwrite = true) } catch (ignored: Exception) {}
-                        bf
+                        withContext(Dispatchers.IO) {
+                            preserveAnimatedSourceFile(context, Uri.fromFile(mediaResult.file), processed.file)
+                        }
                     } else null
+                    try { mediaResult.file.delete() } catch (ignored: Exception) {}
 
                     val newItem = PackStickerItem(
                         sourceUri = if (baseFile != null && baseFile.exists()) Uri.fromFile(baseFile) else processed.uri,
@@ -838,6 +840,10 @@ class StickerViewModel(
     }
 
     fun removeStickerFromActivePack(stickerId: String, context: Context? = null) {
+        val removedSticker = _uiState.value.activePack.stickers.firstOrNull { it.id == stickerId }
+        if (removedSticker != null) {
+            deleteStickerSourceFile(removedSticker)
+        }
         _uiState.update { state ->
             val activePack = state.activePack
             val remainingStickers = activePack.stickers.filterNot { it.id == stickerId }
@@ -1020,9 +1026,7 @@ class StickerViewModel(
                     )
                     if (processed != null) {
                         val baseFile = if (isAnim) {
-                            val bf = File(context.filesDir, "stickers/base_${processed.file.name}")
-                            try { processed.file.copyTo(bf, overwrite = true) } catch (ignored: Exception) {}
-                            bf
+                            preserveAnimatedSourceFile(context, uri, processed.file)
                         } else null
 
                         processedItems.add(
@@ -1125,7 +1129,7 @@ class StickerViewModel(
                 }
 
                 val processed = withContext(Dispatchers.IO) {
-                    val p = StickerProcessor.processImage(
+                    StickerProcessor.processImage(
                         context = context,
                         sourceUri = Uri.fromFile(mediaResult.file),
                         cropParameters = CropParameters(),
@@ -1133,16 +1137,15 @@ class StickerViewModel(
                         speedConfig = speedConfig,
                         packMaxDurationMs = pack.effectiveMaxDurationMs
                     )
-                    try { mediaResult.file.delete() } catch (ignored: Exception) {}
-                    p
                 }
 
                 if (processed != null) {
-                    val defaultName = when {
+                    val baseDefaultName = when {
                         !mediaResult.username.isNullOrBlank() -> "${mediaResult.platform.localizedName()} @${mediaResult.username}"
                         !mediaResult.title.isNullOrBlank() -> "${mediaResult.platform.localizedName()} ${mediaResult.title.take(24)}".trim()
                         else -> "${mediaResult.platform.localizedName()} Sticker ${pack.count + 1}"
                     }
+                    val defaultName = "$baseDefaultName URL=${url.trim()}"
 
                     val defaultAccessibility = buildString {
                         append(mediaResult.platform.displayName.lowercase())
@@ -1157,10 +1160,11 @@ class StickerViewModel(
                     }.trim().take(125)
 
                     val baseFile = if (willBeAnimated) {
-                        val bf = File(context.filesDir, "stickers/base_${processed.file.name}")
-                        try { processed.file.copyTo(bf, overwrite = true) } catch (ignored: Exception) {}
-                        bf
+                        withContext(Dispatchers.IO) {
+                            preserveAnimatedSourceFile(context, Uri.fromFile(mediaResult.file), processed.file)
+                        }
                     } else null
+                    try { mediaResult.file.delete() } catch (ignored: Exception) {}
 
                     val newItem = PackStickerItem(
                         sourceUri = if (baseFile != null && baseFile.exists()) Uri.fromFile(baseFile) else processed.uri,
@@ -1357,11 +1361,11 @@ class StickerViewModel(
     }
 
     /**
-     * Establece el icono de bandeja Pepe Smolder adaptado (96x96 px PNG <50 KB con canal alfa) para el paquete activo.
+     * Establece el icono de bandeja predeterminado con el logo de la app (96x96 px PNG <50 KB con canal alfa) para el paquete activo.
      */
-    fun setPepeSmolderTrayIconForActivePack(context: Context): Boolean {
+    fun setDefaultLogoTrayIconForActivePack(context: Context): Boolean {
         val activePack = _uiState.value.activePack
-        val trayFile = StickerProcessor.createDefaultPepeTrayIcon(
+        val trayFile = StickerProcessor.createDefaultTrayIcon(
             context = context,
             packIdentifier = activePack.identifier
         )
@@ -1386,17 +1390,17 @@ class StickerViewModel(
 
     /**
      * Genera el icono de bandeja para el paquete activo.
-     * Si preferPepeDefault es verdadero y no se indico un sticker especifico, utiliza Pepe Smolder adaptado.
+     * Si preferAppLogoDefault es verdadero y no se indico un sticker especifico, utiliza el logo de la app.
      */
     fun generateTrayIconForActivePack(
         context: Context,
         sourceSticker: PackStickerItem? = null,
-        preferPepeDefault: Boolean = true
+        preferAppLogoDefault: Boolean = true
     ): Boolean {
         val activePack = _uiState.value.activePack
-        if (preferPepeDefault && sourceSticker == null) {
-            val pepeSuccess = setPepeSmolderTrayIconForActivePack(context)
-            if (pepeSuccess) return true
+        if (preferAppLogoDefault && sourceSticker == null) {
+            val defaultSuccess = setDefaultLogoTrayIconForActivePack(context)
+            if (defaultSuccess) return true
         }
 
         val chosenSticker = sourceSticker ?: activePack.realStickers.firstOrNull() ?: activePack.stickers.firstOrNull() ?: return false
@@ -1457,7 +1461,7 @@ class StickerViewModel(
      * Establece un sticker específico del paquete como Tray Icon.
      */
     fun setTrayIconFromSticker(context: Context, sticker: PackStickerItem): Boolean {
-        return generateTrayIconForActivePack(context, sourceSticker = sticker, preferPepeDefault = false)
+        return generateTrayIconForActivePack(context, sourceSticker = sticker, preferAppLogoDefault = false)
     }
 
     fun autoAssignDefaultEmojisToUnlabeledStickers() {
@@ -1538,10 +1542,10 @@ class StickerViewModel(
             pack = pack.copy(stickers = filledStickers)
         }
 
-        // Si no tiene tray icon y tiene stickers, generar Pepe Smolder adaptado
+        // Si no tiene tray icon, generar el icono predeterminado con el logo de la app
         val currentTray = pack.trayImageFile
         if (currentTray == null || !currentTray.exists()) {
-            val defaultTray = StickerProcessor.createDefaultPepeTrayIcon(context, pack.identifier)
+            val defaultTray = StickerProcessor.createDefaultTrayIcon(context, pack.identifier)
             if (defaultTray != null) {
                 pack = pack.copy(trayImageFile = defaultTray)
             }
@@ -1853,7 +1857,123 @@ class StickerViewModel(
         }
     }
 
+    /**
+     * Re-descarga bajo demanda el medio desde su URL guardada en el nombre del sticker
+     * usando la ventana extendida (~30s) para edicion de velocidad > 1.0x.
+     */
+    suspend fun redownloadUrlSourceForEditing(context: Context, sticker: PackStickerItem): Uri? {
+        val url = sticker.extractSourceUrl() ?: return null
+        return withContext(Dispatchers.IO) {
+            try {
+                val mediaResult = UniversalMediaResolver.resolveAndDownload(
+                    context = context,
+                    inputUrl = url,
+                    speedConfig = VideoSpeedConfig(mode = com.stickerforge.app.model.VideoDurationMode.CUSTOM_SPEED, speedMultiplier = 3.0f),
+                    extendedDuration = true
+                )
+                val preserved = preserveAnimatedSourceFile(
+                    context = context,
+                    sourceUri = Uri.fromFile(mediaResult.file),
+                    fallbackProcessedFile = sticker.processedSticker.file
+                )
+                try { mediaResult.file.delete() } catch (ignored: Exception) {}
+                val newUri = if (preserved != null && preserved.exists()) Uri.fromFile(preserved) else return@withContext null
+
+                _uiState.update { state ->
+                    val updatedEditing = if (state.editingSticker?.id == sticker.id) {
+                        state.editingSticker.copy(sourceUri = newUri)
+                    } else state.editingSticker
+                    val updatedPacks = state.packs.map { pack ->
+                        if (pack.id == state.activePackId) {
+                            pack.copy(
+                                stickers = pack.stickers.map { item ->
+                                    if (item.id == sticker.id) item.copy(sourceUri = newUri) else item
+                                }
+                            )
+                        } else pack
+                    }
+                    state.copy(editingSticker = updatedEditing, packs = updatedPacks)
+                }
+                persistCurrentState()
+                newUri
+            } catch (e: Exception) {
+                DiagnosticLogger.logError("ViewModel", "Error re-descargando URL extendida: ${e.message}", e)
+                null
+            }
+        }
+    }
+
     fun dismissUpdateStatusMessage() {
         _uiState.update { it.copy(updateStatusMessage = null, updateErrorMessage = null) }
+    }
+
+    /**
+     * Preserva el archivo fuente original (video/GIF de hasta ~29s o mas) para que la edicion de velocidad
+     * posterior en CropScreen conserve la duracion real disponible. Si falla, usa el WebP procesado.
+     */
+    private fun preserveAnimatedSourceFile(
+        context: Context,
+        sourceUri: Uri,
+        fallbackProcessedFile: File
+    ): File? {
+        val stickersDir = File(context.filesDir, "stickers").apply {
+            if (!exists()) mkdirs()
+        }
+        val baseName = fallbackProcessedFile.nameWithoutExtension
+        val mime = try { context.contentResolver.getType(sourceUri) } catch (e: Exception) { null }
+        val ext = when {
+            mime?.contains("gif", ignoreCase = true) == true || sourceUri.toString().endsWith(".gif", ignoreCase = true) -> "gif"
+            mime?.contains("webp", ignoreCase = true) == true || sourceUri.toString().endsWith(".webp", ignoreCase = true) -> "webp"
+            else -> "mp4"
+        }
+        val destFile = File(stickersDir, "source_${baseName}.$ext")
+        try {
+            val maxCopyBytes = 50L * 1024L * 1024L
+            var copied = 0L
+            val inputStream = if (sourceUri.scheme == "file" && sourceUri.path != null) {
+                File(sourceUri.path!!).inputStream()
+            } else {
+                context.contentResolver.openInputStream(sourceUri)
+            }
+            if (inputStream != null) {
+                inputStream.use { input ->
+                    destFile.outputStream().use { output ->
+                        val buffer = ByteArray(16 * 1024)
+                        var read: Int
+                        while (input.read(buffer).also { read = it } != -1) {
+                            if (copied + read > maxCopyBytes) {
+                                break
+                            }
+                            output.write(buffer, 0, read)
+                            copied += read
+                        }
+                    }
+                }
+                if (destFile.exists() && destFile.length() > 0L) {
+                    return destFile
+                }
+            }
+        } catch (ignored: Exception) {
+            try { destFile.delete() } catch (_: Exception) {}
+        }
+
+        val fallbackBase = File(stickersDir, "base_${fallbackProcessedFile.name}")
+        return try {
+            fallbackProcessedFile.copyTo(fallbackBase, overwrite = true)
+            fallbackBase
+        } catch (ignored: Exception) {
+            null
+        }
+    }
+
+    private fun deleteStickerSourceFile(sticker: PackStickerItem) {
+        try {
+            if (sticker.sourceUri.scheme == "file" && sticker.sourceUri.path != null) {
+                val f = File(sticker.sourceUri.path!!)
+                if (f.exists() && (f.name.startsWith("source_") || f.name.startsWith("base_"))) {
+                    f.delete()
+                }
+            }
+        } catch (ignored: Exception) {}
     }
 }

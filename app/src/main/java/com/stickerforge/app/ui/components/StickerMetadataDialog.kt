@@ -461,7 +461,7 @@ fun StickerMetadataDialog(
                     onSave(
                         name.trim(),
                         selectedEmojis,
-                        accessibilityText.trim()
+                        accessibilityText.trim().take(125)
                     )
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)

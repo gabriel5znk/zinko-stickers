@@ -50,7 +50,7 @@ object StickerPackStorage {
                 trayFile.copyTo(destTrayFile, overwrite = true)
             }
         } else {
-            // Si no existe, copiar Pepe Smolder por defecto desde assets
+            // Si no existe, copiar el logo predeterminado desde assets
             try {
                 context.assets.open(StickerProcessor.DEFAULT_TRAY_ASSET_NAME).use { input ->
                     FileOutputStream(destTrayFile).use { output ->

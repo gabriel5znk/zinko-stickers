@@ -170,6 +170,9 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onSaveCrop = { newCrop, speedConfig ->
                                             stickerViewModel.saveEditedCrop(context, newCrop, speedConfig)
+                                        },
+                                        onRedownloadExtendedSource = {
+                                            stickerViewModel.redownloadUrlSourceForEditing(context, stickerToEdit)
                                         }
                                     )
                                 } else {

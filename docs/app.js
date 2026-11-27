@@ -30,6 +30,7 @@
     hero_subtitle: "Turn photos, videos, GIFs, or links from your favorite social networks into WhatsApp sticker packs. Fast, private, and built to work the first time.",
     hero_how_to: "How to install on Android",
     hero_mit: "Open source (MIT)",
+    pp_mobile_pill: "Play Protect warning?",
     mock_sub: "512x512 px • Transparent WebP",
     mock_static_k: "Static",
     mock_static_v: "< 100 KB guaranteed",

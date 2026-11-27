@@ -135,8 +135,8 @@ class StickerContentProvider : ContentProvider() {
                 return AssetFileDescriptor(pfd, 0, AssetFileDescriptor.UNKNOWN_LENGTH)
             }
 
-            // 4. Fallback: Asset predeterminado de Pepe Smolder si es solicitado como icono
-            if (fileName.contains("pepe", ignoreCase = true) || fileName.contains("tray", ignoreCase = true)) {
+            // 4. Fallback: Asset predeterminado del logo de la app si es solicitado como icono
+            if (fileName.contains("tray", ignoreCase = true) || fileName.contains("logo", ignoreCase = true) || fileName.contains("pepe", ignoreCase = true)) {
                 try {
                     return ctx.assets.openFd(StickerProcessor.DEFAULT_TRAY_ASSET_NAME)
                 } catch (e: Exception) {

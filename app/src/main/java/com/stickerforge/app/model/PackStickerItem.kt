@@ -18,5 +18,18 @@ data class PackStickerItem(
         get() = emojis.isNotEmpty() && emojis.size <= 3
 
     val effectiveSearchKeywords: String
-        get() = accessibilityText.ifBlank { name }.take(125)
+        get() = accessibilityText.ifBlank { displayNameWithoutUrl() }.trim().take(125)
+
+    fun displayNameWithoutUrl(): String {
+        val idx = name.indexOf(" URL=")
+        return if (idx >= 0) name.substring(0, idx).trim() else name
+    }
+
+    fun extractSourceUrl(): String? {
+        val marker = "URL="
+        val idx = name.indexOf(marker)
+        if (idx < 0) return null
+        val candidate = name.substring(idx + marker.length).trim()
+        return candidate.takeIf { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
+    }
 }

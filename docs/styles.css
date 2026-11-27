@@ -264,7 +264,7 @@ a:hover {
 .hero {
   position: relative;
   background-color: var(--color-abyss);
-  padding: 80px 0 88px;
+  padding: 64px 0 64px;
   border-bottom: 1px solid var(--color-slate-edge);
   overflow: hidden;
 }
@@ -464,8 +464,40 @@ a:hover {
 
 /* Section Layout */
 .section {
-  padding: 80px 0;
+  padding: 52px 0;
   position: relative;
+}
+
+.section--compact-top {
+  padding-top: 8px;
+}
+
+.mobile-pp-banner {
+  display: none;
+}
+
+.mobile-pp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.mobile-pp-pill:hover {
+  background: rgba(245, 158, 11, 0.2);
+}
+
+.notice-box {
+  scroll-margin-top: 84px;
 }
 
 .section--band {
@@ -477,11 +509,11 @@ a:hover {
 .section__header {
   text-align: center;
   max-width: 680px;
-  margin: 0 auto 48px;
+  margin: 0 auto 36px;
 }
 
 .section__title {
-  margin: 14px 0 14px;
+  margin: 0 0 12px;
   font-size: clamp(28px, 4vw, 40px);
   font-weight: 460;
   line-height: 1.2;
@@ -702,7 +734,7 @@ a:hover {
 /* Final CTA Band */
 .cta-band {
   text-align: center;
-  padding: 72px 24px;
+  padding: 52px 24px;
   background: linear-gradient(135deg, rgba(13, 48, 36, 0.35) 0%, rgba(140, 147, 251, 0.14) 100%);
   border: 1px solid var(--border-glass);
   border-radius: var(--radius-card);
@@ -793,10 +825,20 @@ a:hover {
   }
 
   .hero {
-    padding: 56px 0 64px;
+    padding: 40px 0 32px;
+  }
+
+  .mobile-pp-banner {
+    display: flex;
+    justify-content: center;
+    padding: 4px 20px 12px;
   }
 
   .section {
-    padding: 56px 0;
+    padding: 40px 0;
+  }
+
+  .section--compact-top {
+    padding-top: 4px;
   }
 }

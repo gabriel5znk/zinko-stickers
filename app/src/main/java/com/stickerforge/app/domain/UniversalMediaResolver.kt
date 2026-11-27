@@ -70,10 +70,11 @@ object UniversalMediaResolver {
     fun resolveAndDownload(
         context: Context,
         inputUrl: String,
-        speedConfig: VideoSpeedConfig = VideoSpeedConfig()
+        speedConfig: VideoSpeedConfig = VideoSpeedConfig(),
+        extendedDuration: Boolean = false
     ): UniversalMediaResult {
         val trimmed = inputUrl.trim()
-        DiagnosticLogger.log("UniversalResolver", "resolveAndDownload iniciado para: $trimmed")
+        DiagnosticLogger.log("UniversalResolver", "resolveAndDownload iniciado para: $trimmed (extended=$extendedDuration)")
 
         if (!trimmed.startsWith("http://", ignoreCase = true) && !trimmed.startsWith("https://", ignoreCase = true)) {
             throw IllegalArgumentException("La URL debe comenzar con http:// o https://")
@@ -82,12 +83,16 @@ object UniversalMediaResolver {
         // 1. YouTube
         if (YouTubeMediaResolver.isYouTubeUrl(trimmed)) {
             DiagnosticLogger.log("UniversalResolver", "Plataforma detectada: YouTube")
-            val targetBytes = if (speedConfig.mode == VideoDurationMode.FIT_FULL_VIDEO || speedConfig.speedMultiplier > 1.25f) {
+            val targetBytes = if (extendedDuration || speedConfig.mode == VideoDurationMode.FIT_FULL_VIDEO || speedConfig.speedMultiplier > 1.05f) {
                 YouTubeMediaResolver.MAX_VIDEO_DOWNLOAD_BYTES
             } else {
                 YouTubeMediaResolver.FAST_DOWNLOAD_LIMIT_BYTES
             }
-            val ytResult = YouTubeMediaResolver.resolveAndDownload(context, trimmed, targetBytes)
+            val ytResult = YouTubeMediaResolver.resolveAndDownload(
+                context = context,
+                inputUrl = trimmed,
+                targetMaxBytes = targetBytes
+            )
             return UniversalMediaResult(
                 file = ytResult.file,
                 platform = SocialPlatform.YOUTUBE,

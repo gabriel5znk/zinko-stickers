@@ -131,6 +131,7 @@ fun CropScreen(
     isProcessing: Boolean,
     onBack: () -> Unit,
     onSaveCrop: (CropParameters, VideoSpeedConfig) -> Unit,
+    onRedownloadExtendedSource: (suspend () -> Uri?)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -153,6 +154,9 @@ fun CropScreen(
 
     var speedConfig by remember { mutableStateOf(VideoSpeedConfig()) }
     var showSpeedDialog by remember { mutableStateOf(false) }
+    var hasLoadedExtendedFrames by remember(stickerItem.id) { mutableStateOf(false) }
+    var isLoadingExtendedSource by remember(stickerItem.id) { mutableStateOf(false) }
+    var activeSourceUri by remember(stickerItem.id) { mutableStateOf(stickerItem.sourceUri) }
 
     var autoFitMode by remember { mutableStateOf(CropAutoFitMode.NONE) }
     var detectedBounds by remember { mutableStateOf<Rect?>(null) }
@@ -207,19 +211,35 @@ fun CropScreen(
                         stickerItem.processedSticker.file
                     }
 
+                    val fastProcessedFile = stickerItem.processedSticker.file
+                    val useFastProcessedWebp = !stickerItem.cropParams.hasAnyTransformOrCrop && fastProcessedFile.exists()
+
+                    val webpFileToRead = if (useFastProcessedWebp) fastProcessedFile else targetFile
                     val webpBytes = try {
-                        if (targetFile.exists()) targetFile.readBytes() else null
+                        if (webpFileToRead.exists()) webpFileToRead.readBytes() else null
                     } catch (e: Exception) { null }
 
-                    val animFrames = if (webpBytes != null && webpBytes.size >= 12) {
+                    val webpFrames = if (webpBytes != null && webpBytes.size >= 12) {
                         AnimatedWebpEncoder.extractFramesFromAnimatedWebp(webpBytes)
                     } else null
 
-                    if (animFrames != null && animFrames.frames.isNotEmpty()) {
+                    val (animFrames, baseFrameDurMs) = if (webpFrames != null && webpFrames.frames.isNotEmpty()) {
+                        webpFrames to webpFrames.frameDurationMs
+                    } else {
+                        val uriToDecode = if (targetFile.exists()) Uri.fromFile(targetFile) else activeSourceUri
+                        val videoSeq = AnimatedWebpEncoder.extractFramesWithTiming(
+                            context = context,
+                            uri = uriToDecode,
+                            speedConfig = speedConfig,
+                            packMaxDurationMs = com.stickerforge.app.model.VideoSpeedConfig.MAX_WHATSAPP_DURATION_MS
+                        )
+                        videoSeq to videoSeq.frameDurationMs
+                    }
+
+                    if (animFrames.frames.isNotEmpty()) {
                         sourceDimensions = Pair(animFrames.frames.first().width, animFrames.frames.first().height)
-                        detectedBounds = StickerProcessor.findUnionContentBounds(animFrames.frames)
                         val scaledPreviews = animFrames.frames.map { frame ->
-                            val previewSize = 256
+                            val previewSize = 512
                             if (frame.width > previewSize || frame.height > previewSize) {
                                 val ratio = minOf(previewSize.toFloat() / frame.width, previewSize.toFloat() / frame.height)
                                 val w = (frame.width * ratio).toInt().coerceAtLeast(1)
@@ -231,8 +251,11 @@ fun CropScreen(
                                 frame
                             }
                         }
-                        animatedBaseFrameDurationMs = animFrames.frameDurationMs
+                        animatedBaseFrameDurationMs = baseFrameDurMs
                         animatedPreviewFrames = scaledPreviews
+                        val sampleStep = (scaledPreviews.size / 12).coerceAtLeast(1)
+                        val sampledForBounds = scaledPreviews.filterIndexed { idx, _ -> idx % sampleStep == 0 }
+                        detectedBounds = StickerProcessor.findUnionContentBounds(sampledForBounds)
                     } else {
                         val bmp = StickerProcessor.loadSampledBitmap(context, Uri.fromFile(targetFile), 512)
                         if (bmp != null) {
@@ -294,13 +317,69 @@ fun CropScreen(
         }
     }
 
+    LaunchedEffect(showSpeedDialog) {
+        if (showSpeedDialog && stickerItem.isAnimated && !hasLoadedExtendedFrames) {
+            isLoadingExtendedSource = true
+            try {
+                val currentSourceDurationMs = animatedPreviewFrames.size * animatedBaseFrameDurationMs.toLong()
+                if (stickerItem.extractSourceUrl() != null && currentSourceDurationMs <= 10_500L && onRedownloadExtendedSource != null) {
+                    val refreshedUri = onRedownloadExtendedSource.invoke()
+                    if (refreshedUri != null) {
+                        activeSourceUri = refreshedUri
+                    }
+                }
+                withContext(Dispatchers.IO) {
+                    val sourceFile = try {
+                        if (activeSourceUri.scheme == "file" && activeSourceUri.path != null) File(activeSourceUri.path!!) else null
+                    } catch (e: Exception) { null }
+                    val targetFile = if (sourceFile != null && sourceFile.exists()) sourceFile else stickerItem.processedSticker.file
+                    val webpBytes = try { if (targetFile.exists()) targetFile.readBytes() else null } catch (e: Exception) { null }
+                    val webpFrames = if (webpBytes != null && webpBytes.size >= 12) {
+                        AnimatedWebpEncoder.extractFramesFromAnimatedWebp(webpBytes)
+                    } else null
+                    if (webpFrames == null || webpFrames.frames.isEmpty()) {
+                        val uriToDecode = if (targetFile.exists()) Uri.fromFile(targetFile) else activeSourceUri
+                        val extSeq = AnimatedWebpEncoder.extractFramesWithTiming(
+                            context = context,
+                            uri = uriToDecode,
+                            speedConfig = VideoSpeedConfig(
+                                mode = com.stickerforge.app.model.VideoDurationMode.CUSTOM_SPEED,
+                                speedMultiplier = 3.0f
+                            ),
+                            packMaxDurationMs = VideoSpeedConfig.MAX_WHATSAPP_DURATION_MS
+                        )
+                        if (extSeq.frames.isNotEmpty()) {
+                            val scaledExt = extSeq.frames.map { frame ->
+                                val previewSize = 512
+                                if (frame.width > previewSize || frame.height > previewSize) {
+                                    val ratio = minOf(previewSize.toFloat() / frame.width, previewSize.toFloat() / frame.height)
+                                    val w = (frame.width * ratio).toInt().coerceAtLeast(1)
+                                    val h = (frame.height * ratio).toInt().coerceAtLeast(1)
+                                    val scaled = Bitmap.createScaledBitmap(frame, w, h, true)
+                                    frame.recycle()
+                                    scaled
+                                } else frame
+                            }
+                            animatedBaseFrameDurationMs = (extSeq.frameDurationMs * 3).coerceIn(30, 500)
+                            animatedPreviewFrames = scaledExt
+                        }
+                    }
+                }
+                hasLoadedExtendedFrames = true
+            } finally {
+                isLoadingExtendedSource = false
+            }
+        }
+    }
+
     if (showSpeedDialog) {
         VideoSpeedConfigDialog(
-            packName = stickerItem.name.ifBlank { tr("Sticker animado", "Animated sticker") },
+            packName = stickerItem.displayNameWithoutUrl().ifBlank { tr("Sticker animado", "Animated sticker") },
             packMaxDurationMs = packMaxDurationMs,
             initialConfig = speedConfig,
             previewFrames = animatedPreviewFrames,
             baseFrameDurationMs = animatedBaseFrameDurationMs,
+            isLoadingExtendedSource = isLoadingExtendedSource,
             onDismiss = { showSpeedDialog = false },
             onConfirm = { updated ->
                 speedConfig = updated
@@ -474,17 +553,7 @@ fun CropScreen(
                         }
                     } else {
                         val modelData = if (stickerItem.isAnimated) {
-                            val sourceFile = try {
-                                if (stickerItem.sourceUri.scheme == "file" && stickerItem.sourceUri.path != null) {
-                                    File(stickerItem.sourceUri.path!!)
-                                } else null
-                            } catch (e: Exception) { null }
-
-                            if (sourceFile != null && sourceFile.exists()) {
-                                sourceFile
-                            } else {
-                                stickerItem.processedSticker.file
-                            }
+                            stickerItem.processedSticker.file
                         } else {
                             stickerItem.sourceUri
                         }

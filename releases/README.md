@@ -5,12 +5,13 @@ Directorio central de control de versiones y notas de lanzamiento. Este director
 ## Estado Actual
 
 - **Ultima release publicada**: `v1.4.0` (`versionCode: 5`)
-- **Release en desarrollo (UNRELEASED)**: Ninguna activa actualmente
+- **Release en desarrollo (UNRELEASED)**: `v1.4.1` (`versionCode: 6`, ver [v1.4.1.md](./v1.4.1.md))
 
 ## Registro de Versiones
 
 | Version | versionCode | Estado | Archivo | Resumen |
 |---|---|---|---|---|
+| `v1.4.1` | `6` | `UNRELEASED` | [v1.4.1.md](./v1.4.1.md) | Iconos adaptativos y web renovados con IconKitchen, y uso del logo de la app como tray icon predeterminado |
 | `v1.4.0` | `5` | `RELEASED` | [v1.4.0.md](./v1.4.0.md) | Soporte bilingue ES/EN en app y web, pagina promocional en GitHub Pages, duracion maxima personalizada, velocidad 0.5x-3.0x con vista previa, recorte manual X/Y, eliminacion rapida de fondo, seleccion multiple, importacion desde Facebook, ordenamiento persistente y mejoras de estabilidad |
 | `v1.3.0` | `4` | `RELEASED` | [v1.3.0.md](./v1.3.0.md) | Mover stickers, compartir desde Android, tray icon flexible, placeholders transparentes, recorte inteligente, paralelismo WebP y control de velocidad de video |
 | `v1.2.0` | `3` | `RELEASED` | [v1.2.0.md](./v1.2.0.md) | Actualizaciones in-app (GitHub Releases), actualizacion de packs en WhatsApp (`image_data_version`), recorte animado no destructivo y descarga resiliente de YouTube |

@@ -70,18 +70,38 @@ fun VideoSpeedSelectorContent(
     onCustomSpeedChange: (Float) -> Unit,
     targetDurationSec: Float,
     onTargetDurationSecChange: (Float) -> Unit,
-    packMaxDurationMs: Long = VideoSpeedConfig.MAX_WHATSAPP_DURATION_MS
+    packMaxDurationMs: Long = VideoSpeedConfig.MAX_WHATSAPP_DURATION_MS,
+    totalSourceMs: Long? = null
 ) {
-    val maxSec = (packMaxDurationMs.coerceIn(1000L, VideoSpeedConfig.MAX_WHATSAPP_DURATION_MS) / 1000f)
-    val clampedTargetSec = targetDurationSec.coerceIn(0.5f, maxSec)
-    val clampedSpeed = customSpeed.coerceIn(VideoSpeedConfig.MIN_SPEED, VideoSpeedConfig.MAX_SPEED)
+    val whatsappMaxSec = (VideoSpeedConfig.MAX_WHATSAPP_DURATION_MS / 1000f)
+    val sourceTotalSec = if (totalSourceMs != null && totalSourceMs > 0L) (totalSourceMs / 1000f) else null
+    val maxAllowedSpeed = if (sourceTotalSec != null) {
+        (sourceTotalSec / 0.5f).coerceIn(VideoSpeedConfig.MIN_SPEED, VideoSpeedConfig.MAX_SPEED)
+    } else {
+        VideoSpeedConfig.MAX_SPEED
+    }
+    val clampedSpeed = customSpeed.coerceIn(VideoSpeedConfig.MIN_SPEED, maxAllowedSpeed)
 
     val effectiveSpeedForDisplay = when (durationMode) {
         VideoDurationMode.TRUNCATE_AT_MAX -> 1.0f
         VideoDurationMode.CUSTOM_SPEED -> clampedSpeed
-        VideoDurationMode.FIT_FULL_VIDEO -> 3.0f
+        VideoDurationMode.FIT_FULL_VIDEO -> if (sourceTotalSec != null) {
+            (sourceTotalSec / whatsappMaxSec).coerceIn(1.0f, 3.0f)
+        } else {
+            3.0f
+        }
     }
-    val sourceSec = clampedTargetSec * effectiveSpeedForDisplay
+    val maxReachableOutSec = if (sourceTotalSec != null) {
+        minOf(whatsappMaxSec, sourceTotalSec / effectiveSpeedForDisplay).coerceIn(0.5f, whatsappMaxSec)
+    } else {
+        whatsappMaxSec
+    }
+    val clampedTargetSec = targetDurationSec.coerceIn(0.5f, maxReachableOutSec)
+    val sourceSec = if (sourceTotalSec != null) {
+        minOf(sourceTotalSec, clampedTargetSec * effectiveSpeedForDisplay)
+    } else {
+        clampedTargetSec * effectiveSpeedForDisplay
+    }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -131,11 +151,18 @@ fun VideoSpeedSelectorContent(
         Slider(
             value = clampedSpeed,
             onValueChange = { raw ->
-                val snapped = ((raw * 20f).roundToInt() / 20f).coerceIn(VideoSpeedConfig.MIN_SPEED, VideoSpeedConfig.MAX_SPEED)
+                val snapped = ((raw * 20f).roundToInt() / 20f).coerceIn(VideoSpeedConfig.MIN_SPEED, maxAllowedSpeed)
                 onCustomSpeedChange(snapped)
                 onDurationModeChange(VideoDurationMode.CUSTOM_SPEED)
+                if (sourceTotalSec != null) {
+                    val newMaxOut = minOf(whatsappMaxSec, sourceTotalSec / snapped).coerceIn(0.5f, whatsappMaxSec)
+                    if (targetDurationSec > newMaxOut) {
+                        onTargetDurationSecChange((newMaxOut * 10f).roundToInt() / 10f)
+                    }
+                }
             },
-            valueRange = VideoSpeedConfig.MIN_SPEED..VideoSpeedConfig.MAX_SPEED,
+            valueRange = VideoSpeedConfig.MIN_SPEED..maxAllowedSpeed.coerceAtLeast(VideoSpeedConfig.MIN_SPEED + 0.05f),
+            enabled = maxAllowedSpeed > VideoSpeedConfig.MIN_SPEED + 0.05f,
             colors = SliderDefaults.colors(
                 thumbColor = EmeraldPrimary,
                 activeTrackColor = EmeraldPrimary
@@ -150,8 +177,10 @@ fun VideoSpeedSelectorContent(
         ) {
             listOf(0.5f, 1.0f, 1.5f, 2.0f, 3.0f).forEach { speed ->
                 val isSelected = durationMode == VideoDurationMode.CUSTOM_SPEED && kotlin.math.abs(clampedSpeed - speed) < 0.03f
+                val chipEnabled = speed <= maxAllowedSpeed + 0.01f
                 FilterChip(
                     selected = isSelected,
+                    enabled = chipEnabled,
                     onClick = {
                         onCustomSpeedChange(speed)
                         onDurationModeChange(
@@ -161,6 +190,12 @@ fun VideoSpeedSelectorContent(
                                 VideoDurationMode.CUSTOM_SPEED
                             }
                         )
+                        if (sourceTotalSec != null) {
+                            val newMaxOut = minOf(whatsappMaxSec, sourceTotalSec / speed).coerceIn(0.5f, whatsappMaxSec)
+                            if (targetDurationSec > newMaxOut) {
+                                onTargetDurationSecChange((newMaxOut * 10f).roundToInt() / 10f)
+                            }
+                        }
                     },
                     label = { Text("${speed}x", fontSize = 10.sp) },
                     colors = FilterChipDefaults.filterChipColors(
@@ -174,8 +209,8 @@ fun VideoSpeedSelectorContent(
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = tr(
-                "Duracion maxima del sticker resultante: ${String.format(Locale.US, "%.1fs", clampedTargetSec)} (tope pack: ${String.format(Locale.US, "%.1fs", maxSec)})",
-                "Resulting sticker max duration: ${String.format(Locale.US, "%.1fs", clampedTargetSec)} (pack cap: ${String.format(Locale.US, "%.1fs", maxSec)})"
+                "Duracion maxima del sticker: ${String.format(Locale.US, "%.1fs", clampedTargetSec)} (max. posible: ${String.format(Locale.US, "%.1fs", maxReachableOutSec)})",
+                "Sticker max duration: ${String.format(Locale.US, "%.1fs", clampedTargetSec)} (max possible: ${String.format(Locale.US, "%.1fs", maxReachableOutSec)})"
             ),
             fontWeight = FontWeight.SemiBold,
             color = TextPrimary,
@@ -184,10 +219,11 @@ fun VideoSpeedSelectorContent(
         Slider(
             value = clampedTargetSec,
             onValueChange = { raw ->
-                val snapped = ((raw * 10f).roundToInt() / 10f).coerceIn(0.5f, maxSec)
+                val snapped = ((raw * 10f).roundToInt() / 10f).coerceIn(0.5f, maxReachableOutSec)
                 onTargetDurationSecChange(snapped)
             },
-            valueRange = 0.5f..maxSec,
+            valueRange = 0.5f..maxReachableOutSec.coerceAtLeast(0.55f),
+            enabled = maxReachableOutSec > 0.55f,
             colors = SliderDefaults.colors(
                 thumbColor = EmeraldLight,
                 activeTrackColor = EmeraldLight
@@ -233,6 +269,18 @@ fun VideoSpeedSelectorContent(
                     color = TextSecondary,
                     lineHeight = 15.sp
                 )
+                if (sourceTotalSec != null && maxReachableOutSec < whatsappMaxSec - 0.1f) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = tr(
+                            "Origen disponible: ${String.format(Locale.US, "%.1fs", sourceTotalSec)}. Para lograr mas duracion, reduce la velocidad.",
+                            "Available source: ${String.format(Locale.US, "%.1fs", sourceTotalSec)}. Lower speed to reach a longer duration."
+                        ),
+                        fontSize = 10.sp,
+                        color = EmeraldLight,
+                        lineHeight = 14.sp
+                    )
+                }
             }
         }
     }
@@ -245,6 +293,7 @@ fun VideoSpeedConfigDialog(
     initialConfig: VideoSpeedConfig = VideoSpeedConfig(),
     previewFrames: List<Bitmap> = emptyList(),
     baseFrameDurationMs: Int = 66,
+    isLoadingExtendedSource: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (VideoSpeedConfig) -> Unit
 ) {
@@ -310,6 +359,28 @@ fun VideoSpeedConfigDialog(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
+                if (isLoadingExtendedSource) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(CardDark, RoundedCornerShape(8.dp))
+                            .padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            color = EmeraldLight,
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = tr("Cargando fuente extendida (hasta ~30s)...", "Loading extended source (up to ~30s)..."),
+                            fontSize = 11.sp,
+                            color = EmeraldLight
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
                 if (previewFrames.isNotEmpty() && playbackPlan.frameIndices.isNotEmpty()) {
                     val frameIndex = playbackPlan.frameIndices[previewPos.coerceIn(0, playbackPlan.frameIndices.size - 1)]
                     val currentBmp = previewFrames.getOrNull(frameIndex)
@@ -381,7 +452,8 @@ fun VideoSpeedConfigDialog(
                     onCustomSpeedChange = { customSpeed = it },
                     targetDurationSec = targetDurationSec,
                     onTargetDurationSecChange = { targetDurationSec = it },
-                    packMaxDurationMs = packMaxDurationMs
+                    packMaxDurationMs = packMaxDurationMs,
+                    totalSourceMs = if (previewFrames.isNotEmpty()) previewFrames.size * baseFrameDurationMs.toLong() else null
                 )
             }
         },

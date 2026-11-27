@@ -119,12 +119,12 @@ object StickerProcessor {
         }
     }
 
-    const val DEFAULT_TRAY_ASSET_NAME = "tray_pepe_smolder.png"
+    const val DEFAULT_TRAY_ASSET_NAME = "tray_app_logo.png"
 
     /**
-     * Copia o genera el icono de bandeja predeterminado adaptado (Pepe Smolder 96x96 px PNG <50 KB con canal alfa).
+     * Copia o genera el icono de bandeja predeterminado (logo de la app 96x96 px PNG <50 KB con canal alfa).
      */
-    fun createDefaultPepeTrayIcon(
+    fun createDefaultTrayIcon(
         context: Context,
         packIdentifier: String
     ): File? {

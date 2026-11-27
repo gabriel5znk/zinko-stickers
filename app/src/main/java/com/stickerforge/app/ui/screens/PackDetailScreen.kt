@@ -39,7 +39,9 @@ import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
 import com.stickerforge.app.ui.components.VideoSpeedConfigDialog
@@ -75,6 +77,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -196,6 +200,7 @@ fun PackDetailScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
+            var showOverflowMenu by remember { mutableStateOf(false) }
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = { viewModel.navigateBackToPacksList() }) {
@@ -223,7 +228,7 @@ fun PackDetailScreen(
                             }
                         }
                         Spacer(modifier = Modifier.width(10.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
                             Text(
                                 text = activePack.name,
                                 fontWeight = FontWeight.Bold,
@@ -234,38 +239,33 @@ fun PackDetailScreen(
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = if (activePack.isAnimated) tr("Pack Animado", "Animated Pack") else tr("Pack Estatico", "Static Pack"),
+                                    text = if (activePack.isAnimated) tr("Animado", "Animated") else tr("Estatico", "Static"),
                                     fontSize = 11.sp,
                                     color = if (activePack.isAnimated) AnimatedPurple else AccentTeal,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                                 Text(
-                                    text = tr(" • por ${activePack.publisher}", " • by ${activePack.publisher}"),
+                                    text = tr(" • ${activePack.publisher}", " • ${activePack.publisher}"),
                                     fontSize = 11.sp,
                                     color = TextSecondary,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
                                 Text(
                                     text = " • ${activePack.count}/30",
                                     fontSize = 11.sp,
-                                    color = TextSecondary
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
                     }
                 },
                 actions = {
-                    IconButton(
-                        enabled = !uiState.isProcessing,
-                        onClick = { showUrlImportDialog = true }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Link,
-                            contentDescription = tr("Importar desde enlace (URL)", "Import from link (URL)"),
-                            tint = AccentTeal
-                        )
-                    }
                     IconButton(onClick = { viewModel.navigateTo(CurrentScreen.PREVIEW) }) {
                         Icon(
                             imageVector = Icons.Default.Visibility,
@@ -273,26 +273,55 @@ fun PackDetailScreen(
                             tint = AccentTeal
                         )
                     }
-                    IconButton(onClick = onProceedToPhase3) {
-                        Icon(
-                            imageVector = Icons.Default.Tune,
-                            contentDescription = tr("Metadatos y Tray Icon", "Metadata & Tray Icon"),
-                            tint = EmeraldLight
-                        )
-                    }
                     IconButton(onClick = { showRenameDialog = true }) {
                         Icon(
                             imageVector = Icons.Default.Edit,
-                            contentDescription = tr("Renombrar pack", "Rename pack"),
-                            tint = TextSecondary
+                            contentDescription = tr("Editar nombre y autor", "Edit name and author"),
+                            tint = EmeraldLight
                         )
                     }
-                    IconButton(onClick = { showDeleteConfirm = true }) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = tr("Eliminar pack", "Delete pack"),
-                            tint = TextSecondary
-                        )
+                    Box {
+                        IconButton(onClick = { showOverflowMenu = true }) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = tr("Mas opciones", "More options"),
+                                tint = TextSecondary
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showOverflowMenu,
+                            onDismissRequest = { showOverflowMenu = false },
+                            modifier = Modifier.background(CardDark)
+                        ) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        tr("Importar desde enlace (URL)", "Import from link (URL)"),
+                                        color = TextPrimary
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Link, contentDescription = null, tint = AccentTeal)
+                                },
+                                enabled = !uiState.isProcessing,
+                                onClick = {
+                                    showOverflowMenu = false
+                                    showUrlImportDialog = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(tr("Eliminar pack", "Delete pack"), color = ErrorRed)
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Delete, contentDescription = null, tint = ErrorRed)
+                                },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    showDeleteConfirm = true
+                                }
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceDark)
@@ -714,19 +743,24 @@ fun PackHeaderStatus(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = pack.name,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = tr("Autor: ${pack.publisher}", "Author: ${pack.publisher}") + " • " + if (pack.isAnimated) tr("Animado (WebP)", "Animated (WebP)") else tr("Estatico (WebP 512x512)", "Static (WebP 512x512)"),
                         fontSize = 11.sp,
-                        color = if (pack.isAnimated) AnimatedPurple else AccentTeal
+                        color = if (pack.isAnimated) AnimatedPurple else AccentTeal,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = if (pack.placeholderCount > 0) {
                         tr("${pack.realCount} (+${pack.placeholderCount} temporales) / 30", "${pack.realCount} (+${pack.placeholderCount} temporary) / 30")
@@ -735,7 +769,9 @@ fun PackHeaderStatus(
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
-                    color = if (pack.canExport) EmeraldLight else WarningAmber
+                    color = if (pack.canExport) EmeraldLight else WarningAmber,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
@@ -1288,22 +1324,39 @@ fun UrlMediaImportDialog(
 ) {
     val clipboardManager = LocalClipboardManager.current
     var urlText by remember { mutableStateOf("") }
-    var speedConfig by remember { mutableStateOf(VideoSpeedConfig()) }
-    var showSpeedDialog by remember { mutableStateOf(false) }
+    var showDurationInfoDialog by remember { mutableStateOf(false) }
     val detectedPlatform = remember(urlText) {
         UniversalMediaResolver.detectPlatform(urlText.trim())
     }
 
-    if (showSpeedDialog) {
-        VideoSpeedConfigDialog(
-            packName = packName,
-            packMaxDurationMs = packMaxDurationMs,
-            initialConfig = speedConfig,
-            onDismiss = { showSpeedDialog = false },
-            onConfirm = { updated ->
-                speedConfig = updated
-                showSpeedDialog = false
-            }
+    if (showDurationInfoDialog) {
+        AlertDialog(
+            onDismissRequest = { showDurationInfoDialog = false },
+            title = {
+                Text(
+                    text = tr("Limite de duracion de WhatsApp", "WhatsApp duration limit"),
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                    fontSize = 16.sp
+                )
+            },
+            text = {
+                Text(
+                    text = tr(
+                        "WhatsApp solo permite stickers animados de hasta 10 segundos (max. 9.6s en la app). Si el video dura mas (incluso horas), solo se descargaran y procesaran sus primeros segundos de forma optimizada. Luego podras ajustar la velocidad al editar el sticker.",
+                        "WhatsApp only allows animated stickers up to 10 seconds (max 9.6s in the app). If the video is longer (even hours), only its opening seconds will be downloaded and optimized. You can adjust speed later when editing the sticker."
+                    ),
+                    fontSize = 13.sp,
+                    color = TextSecondary,
+                    lineHeight = 18.sp
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showDurationInfoDialog = false }) {
+                    Text(tr("Entendido", "Got it"), color = EmeraldLight, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            containerColor = SurfaceDark
         )
     }
 
@@ -1334,34 +1387,35 @@ fun UrlMediaImportDialog(
                     color = TextSecondary
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                // WhatsApp 10s duration warning card
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(0x22F59E0B),
-                    border = BorderStroke(1.dp, Color(0x55F59E0B)),
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(10.dp),
-                        verticalAlignment = Alignment.Top
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color(0x22F59E0B),
+                        border = BorderStroke(1.dp, Color(0x55F59E0B)),
+                        modifier = Modifier.clickable { showDurationInfoDialog = true }
                     ) {
-                        Text(text = "⏱️", fontSize = 15.sp)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = tr("Limite de duracion de WhatsApp (10 s)", "WhatsApp duration limit (10 s)"),
-                                fontWeight = FontWeight.Bold,
+                                text = tr("Solo primeros 9.6s", "First 9.6s only"),
+                                fontWeight = FontWeight.SemiBold,
                                 color = WarningAmber,
                                 fontSize = 11.sp
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = tr("WhatsApp solo permite stickers animados de hasta 10 segundos (max. 9.6s en la app). Si el video dura mas (incluso horas), solo se descargaran y procesaran sus primeros segundos de forma optimizada.", "WhatsApp only allows animated stickers up to 10 seconds (max 9.6s in the app). If the video is longer (even hours), only its opening seconds will be downloaded and optimized."),
-                                fontSize = 10.sp,
-                                color = TextSecondary,
-                                lineHeight = 14.sp
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = tr("Informacion sobre el limite de duracion", "Duration limit info"),
+                                tint = WarningAmber,
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
@@ -1442,42 +1496,13 @@ fun UrlMediaImportDialog(
                     }
                 }
 
-                if (isAnimatedPack) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = { showSpeedDialog = true },
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Speed,
-                            contentDescription = null,
-                            tint = EmeraldPrimary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = tr("Ajustes de velocidad", "Speed settings"),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextPrimary
-                            )
-                            Text(
-                                text = speedConfig.formatSummary(packMaxDurationMs),
-                                fontSize = 11.sp,
-                                color = TextSecondary
-                            )
-                        }
-                    }
-                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
                     if (urlText.isNotBlank()) {
-                        onImport(urlText.trim(), speedConfig)
+                        onImport(urlText.trim(), VideoSpeedConfig())
                     }
                 },
                 enabled = urlText.isNotBlank(),
@@ -1509,22 +1534,7 @@ fun AddAnimatedMediaOptionsDialog(
     onImportTwitter: (() -> Unit)? = null,
     onImportTikTok: (() -> Unit)? = null
 ) {
-    var speedConfig by remember { mutableStateOf(VideoSpeedConfig()) }
-    var showSpeedDialog by remember { mutableStateOf(false) }
     val handleImportUrl = onImportUrl
-
-    if (showSpeedDialog) {
-        VideoSpeedConfigDialog(
-            packName = packName,
-            packMaxDurationMs = packMaxDurationMs,
-            initialConfig = speedConfig,
-            onDismiss = { showSpeedDialog = false },
-            onConfirm = { updated ->
-                speedConfig = updated
-                showSpeedDialog = false
-            }
-        )
-    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1548,7 +1558,7 @@ fun AddAnimatedMediaOptionsDialog(
                         .fillMaxWidth()
                         .clickable {
                             onDismiss()
-                            onPickGallery(speedConfig)
+                            onPickGallery(VideoSpeedConfig())
                         }
                 ) {
                     Row(
@@ -1612,33 +1622,6 @@ fun AddAnimatedMediaOptionsDialog(
                                 fontSize = 12.sp
                             )
                         }
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = { showSpeedDialog = true },
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Speed,
-                        contentDescription = null,
-                        tint = EmeraldPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = tr("Ajustes de velocidad", "Speed settings"),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary
-                        )
-                        Text(
-                            text = speedConfig.formatSummary(packMaxDurationMs),
-                            fontSize = 11.sp,
-                            color = TextSecondary
-                        )
                     }
                 }
             }
@@ -2013,7 +1996,9 @@ fun MoveStickerDialog(
                                             text = targetPack.name,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp,
-                                            color = if (isFull) TextSecondary else TextPrimary
+                                            color = if (isFull) TextSecondary else TextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = "${targetPack.count} / 30 stickers" + if (isFull) tr(" (Lleno)", " (Full)") else "",
@@ -2022,6 +2007,7 @@ fun MoveStickerDialog(
                                         )
                                     }
                                     if (!isFull) {
+                                        Spacer(modifier = Modifier.width(8.dp))
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.Send,
                                             contentDescription = null,
