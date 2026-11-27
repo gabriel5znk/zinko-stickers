@@ -59,6 +59,7 @@ import com.stickerforge.app.ui.theme.SurfaceDark
 import com.stickerforge.app.ui.theme.TextPrimary
 import com.stickerforge.app.ui.theme.TextSecondary
 import com.stickerforge.app.ui.theme.WarningAmber
+import com.stickerforge.app.util.tr
 
 sealed class SharedMediaPayload {
     data class TextUrl(val url: String) : SharedMediaPayload()
@@ -94,7 +95,7 @@ fun ShareTargetPackDialog(
             onDismissRequest = { showCreateDialog = false },
             title = {
                 Text(
-                    text = "Crear Nuevo Paquete",
+                    text = tr("Crear Nuevo Paquete", "Create New Pack"),
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -102,7 +103,7 @@ fun ShareTargetPackDialog(
             text = {
                 Column {
                     Text(
-                        text = "Elige un nombre para el paquete receptor:",
+                        text = tr("Elige un nombre para el paquete receptor:", "Choose a name for the destination pack:"),
                         fontSize = 13.sp,
                         color = TextSecondary
                     )
@@ -110,8 +111,8 @@ fun ShareTargetPackDialog(
                     OutlinedTextField(
                         value = newPackName,
                         onValueChange = { newPackName = it },
-                        label = { Text("Nombre del paquete") },
-                        placeholder = { Text("Ej: Compartidos") },
+                        label = { Text(tr("Nombre del paquete", "Pack name")) },
+                        placeholder = { Text(tr("Ej: Compartidos", "e.g. Shared")) },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = EmeraldPrimary,
@@ -126,18 +127,18 @@ fun ShareTargetPackDialog(
             confirmButton = {
                 Button(
                     onClick = {
-                        val nameToUse = newPackName.trim().ifEmpty { "Nuevo Pack" }
+                        val nameToUse = newPackName.trim().ifEmpty { tr("Nuevo Pack", "New Pack") }
                         showCreateDialog = false
                         onCreatePackAndImport(nameToUse, createAsAnimated)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
                 ) {
-                    Text("Crear e Importar", color = SurfaceDark, fontWeight = FontWeight.Bold)
+                    Text(tr("Crear e Importar", "Create & Import"), color = SurfaceDark, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showCreateDialog = false }) {
-                    Text("Cancelar", color = TextSecondary)
+                    Text(tr("Cancelar", "Cancel"), color = TextSecondary)
                 }
             },
             containerColor = SurfaceDark
@@ -182,7 +183,7 @@ fun ShareTargetPackDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No tienes paquetes creados todavia. Crea uno a continuacion.",
+                            text = tr("No tienes paquetes creados todavia. Crea uno a continuacion.", "You have no packs created yet. Create one below."),
                             fontSize = 13.sp,
                             color = TextSecondary
                         )
@@ -209,7 +210,10 @@ fun ShareTargetPackDialog(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "No se encontraron paquetes que coincidan con \"${searchQuery.trim()}\".",
+                                text = tr(
+                                    "No se encontraron paquetes que coincidan con \"${searchQuery.trim()}\".",
+                                    "No packs found matching \"${searchQuery.trim()}\"."
+                                ),
                                 fontSize = 12.sp,
                                 color = TextSecondary
                             )
@@ -255,7 +259,7 @@ fun ShareTargetPackDialog(
                                             color = if (isFull) TextSecondary else TextPrimary
                                         )
                                         Text(
-                                            text = "${pack.count} / 30 stickers • " + if (pack.isAnimated) "Animado" else "Estatico",
+                                            text = "${pack.count} / 30 stickers • " + if (pack.isAnimated) tr("Animado", "Animated") else tr("Estatico", "Static"),
                                             fontSize = 11.sp,
                                             color = if (pack.isAnimated) AnimatedPurple else AccentTeal
                                         )
@@ -290,7 +294,7 @@ fun ShareTargetPackDialog(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "+ Crear Nuevo Paquete",
+                        text = tr("+ Crear Nuevo Paquete", "+ Create New Pack"),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -300,7 +304,7 @@ fun ShareTargetPackDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "Cancelar", color = TextSecondary)
+                Text(text = tr("Cancelar", "Cancel"), color = TextSecondary)
             }
         },
         containerColor = SurfaceDark

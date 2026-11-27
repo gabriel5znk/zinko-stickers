@@ -61,6 +61,7 @@ import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import coil.request.ImageRequest
 import com.stickerforge.app.model.PackStickerItem
+import com.stickerforge.app.util.tr
 import com.stickerforge.app.ui.theme.AccentTeal
 import com.stickerforge.app.ui.theme.CardDark
 import com.stickerforge.app.ui.theme.EmeraldLight
@@ -84,68 +85,68 @@ fun StickerMetadataDialog(
     var hasUserEditedKeywordsManually by remember { mutableStateOf(stickerItem.accessibilityText.isNotBlank()) }
 
     val emojiCategories = listOf(
-        "Populares" to listOf("😂", "😊", "😮", "😭", "😡", "👍", "✖️", "🎵", "▶️", "📸", "🐸", "💃", "👌", "🗿", "😨", "❤️", "🔥", "😴", "🤔", "🤡", "😎", "🙏", "🤦", "💀", "⬜"),
-        "Emociones" to listOf("😂", "😊", "😮", "😭", "😡", "😨", "😴", "🤔", "🤡", "😎", "😀", "🤣", "😍", "🥳", "😱", "🥺"),
-        "Gestos y Personas" to listOf("💃", "👌", "🙏", "🤦", "👍", "👎", "👏", "💪", "🤷", "👀", "🤠", "🤪", "🤐", "🤫"),
-        "Objetos y Simbolos" to listOf("✖️", "🎵", "▶️", "📸", "🗿", "❤️", "🔥", "💀", "⬜", "✨", "🎉", "💯", "⭐", "🚀", "🎁", "💡", "💥", "💣", "☕", "⚽"),
-        "Animales" to listOf("🐸", "🐶", "🐱", "🐭", "🦊", "🐻", "🐼", "🦁", "🐯", "🐵", "🦄", "🐔", "🐧", "🐺", "🐷", "🐝")
+        tr("Populares", "Popular") to listOf("😂", "😊", "😮", "😭", "😡", "👍", "✖️", "🎵", "▶️", "📸", "🐸", "💃", "👌", "🗿", "😨", "❤️", "🔥", "😴", "🤔", "🤡", "😎", "🙏", "🤦", "💀", "⬜"),
+        tr("Emociones", "Emotions") to listOf("😂", "😊", "😮", "😭", "😡", "😨", "😴", "🤔", "🤡", "😎", "😀", "🤣", "😍", "🥳", "😱", "🥺"),
+        tr("Gestos y Personas", "Gestures & People") to listOf("💃", "👌", "🙏", "🤦", "👍", "👎", "👏", "💪", "🤷", "👀", "🤠", "🤪", "🤐", "🤫"),
+        tr("Objetos y Simbolos", "Objects & Symbols") to listOf("✖️", "🎵", "▶️", "📸", "🗿", "❤️", "🔥", "💀", "⬜", "✨", "🎉", "💯", "⭐", "🚀", "🎁", "💡", "💥", "💣", "☕", "⚽"),
+        tr("Animales", "Animals") to listOf("🐸", "🐶", "🐱", "🐭", "🦊", "🐻", "🐼", "🦁", "🐯", "🐵", "🦄", "🐔", "🐧", "🐺", "🐷", "🐝")
     )
     var selectedCategoryIndex by remember { mutableIntStateOf(0) }
     var emojiSearchQuery by remember { mutableStateOf("") }
 
     val emojiKeywordMap = remember {
         mapOf(
-            "👍" to listOf("like", "facebook", "fb", "pulgar", "me gusta", "bien", "ok", "aprobado"),
-            "▶️" to listOf("youtube", "video", "reproducir", "play", "boton", "short", "yt", "clip", "streaming"),
-            "📸" to listOf("instagram", "ig", "camara", "foto", "reel", "post", "fotografia", "captura", "imagen", "picture"),
-            "✖️" to listOf("x", "twitter", "cruz", "multiplicacion", "cancelar", "cross", "tache", "cerrar", "simbolo"),
-            "🎵" to listOf("tiktok", "musica", "nota", "cancion", "sonido", "audio", "ritmo", "musical", "music", "dance", "baile", "melodia"),
-            "😂" to listOf("risa", "llorar de risa", "carcajada", "gracia", "jajaja", "feliz", "alegria"),
-            "😊" to listOf("sonrisa", "feliz", "tierno", "alegre", "contento"),
-            "😮" to listOf("sorpresa", "asombro", "boca", "abierta", "wow"),
-            "😭" to listOf("llanto", "triste", "llorar", "dolor", "lagrimas"),
-            "😡" to listOf("enojo", "furia", "rabia", "rojo", "molesto", "bravo"),
-            "🐸" to listOf("rana", "pepe", "sapo", "verde"),
-            "💃" to listOf("baile", "bailar", "fiesta", "mujer", "danzar"),
-            "👌" to listOf("ok", "perfecto", "mano", "bien", "aprobado"),
-            "🗿" to listOf("moai", "estatua", "sigma", "piedra", "chad", "serio"),
-            "😨" to listOf("miedo", "susto", "asustado", "panico", "temor"),
-            "❤️" to listOf("corazon", "amor", "love", "rojo", "te amo"),
-            "🔥" to listOf("fuego", "fire", "candela", "llama", "hot", "caliente"),
-            "😴" to listOf("dormir", "sueno", "cansado", "zz", "mimir"),
-            "🤔" to listOf("pensar", "duda", "pregunta", "idea", "pensativo"),
-            "🤡" to listOf("payaso", "clown", "broma", "circo", "tonto"),
-            "😎" to listOf("gafas", "lentes", "cool", "genial", "facha"),
-            "🙏" to listOf("rezar", "gracias", "por favor", "plegaria", "amen"),
-            "🤦" to listOf("facepalm", "decepcion", "mano", "cara", "verguenza"),
-            "💀" to listOf("calavera", "muerto", "morir", "huesos", "skull"),
-            "⬜" to listOf("cuadrado", "blanco", "vacio"),
-            "✨" to listOf("brillos", "estrellas", "magia", "brillante"),
-            "🎉" to listOf("fiesta", "celebracion", "cumpleanos", "confeti"),
-            "💯" to listOf("cien", "perfecto", "100", "nota"),
-            "⭐" to listOf("estrella", "star", "favorito"),
-            "🚀" to listOf("cohete", "espacio", "rocket", "despegue"),
-            "🎁" to listOf("regalo", "presente", "caja"),
-            "💡" to listOf("foco", "bombilla", "idea", "luz"),
-            "💥" to listOf("explosion", "choque", "boom", "golpe"),
-            "💣" to listOf("bomba", "boom", "dinamita"),
-            "☕" to listOf("cafe", "taza", "desayuno", "coffee"),
-            "⚽" to listOf("futbol", "balon", "pelota", "gol"),
-            "🐶" to listOf("perro", "perrito", "dog", "can"),
-            "🐱" to listOf("gato", "gatito", "michi", "cat", "felino"),
-            "🐭" to listOf("raton", "mouse"),
+            "👍" to listOf("like", "facebook", "fb", "pulgar", "me gusta", "bien", "ok", "aprobado", "thumbs up", "good"),
+            "▶️" to listOf("youtube", "video", "reproducir", "play", "boton", "short", "yt", "clip", "streaming", "button"),
+            "📸" to listOf("instagram", "ig", "camara", "foto", "reel", "post", "fotografia", "captura", "imagen", "picture", "camera", "photo"),
+            "✖️" to listOf("x", "twitter", "cruz", "multiplicacion", "cancelar", "cross", "tache", "cerrar", "simbolo", "cancel", "close"),
+            "🎵" to listOf("tiktok", "musica", "nota", "cancion", "sonido", "audio", "ritmo", "musical", "music", "dance", "baile", "melodia", "song", "sound"),
+            "😂" to listOf("risa", "llorar de risa", "carcajada", "gracia", "jajaja", "feliz", "alegria", "laugh", "lol", "haha", "funny", "joy"),
+            "😊" to listOf("sonrisa", "feliz", "tierno", "alegre", "contento", "smile", "happy", "cute", "blush"),
+            "😮" to listOf("sorpresa", "asombro", "boca", "abierta", "wow", "surprise", "shock", "omg"),
+            "😭" to listOf("llanto", "triste", "llorar", "dolor", "lagrimas", "cry", "sad", "tears", "sobbing"),
+            "😡" to listOf("enojo", "furia", "rabia", "rojo", "molesto", "bravo", "angry", "mad", "rage", "furious"),
+            "🐸" to listOf("rana", "pepe", "sapo", "verde", "frog", "toad", "green"),
+            "💃" to listOf("baile", "bailar", "fiesta", "mujer", "danzar", "dance", "party", "salsa"),
+            "👌" to listOf("ok", "perfecto", "mano", "bien", "aprobado", "perfect", "hand", "nice"),
+            "🗿" to listOf("moai", "estatua", "sigma", "piedra", "chad", "serio", "statue", "stone"),
+            "😨" to listOf("miedo", "susto", "asustado", "panico", "temor", "fear", "scared", "panic"),
+            "❤️" to listOf("corazon", "amor", "love", "rojo", "te amo", "heart", "red"),
+            "🔥" to listOf("fuego", "fire", "candela", "llama", "hot", "caliente", "lit", "flame"),
+            "😴" to listOf("dormir", "sueno", "cansado", "zz", "mimir", "sleep", "tired", "sleepy"),
+            "🤔" to listOf("pensar", "duda", "pregunta", "idea", "pensativo", "think", "thinking", "hmm", "question"),
+            "🤡" to listOf("payaso", "clown", "broma", "circo", "tonto", "joke", "circus"),
+            "😎" to listOf("gafas", "lentes", "cool", "genial", "facha", "sunglasses", "awesome"),
+            "🙏" to listOf("rezar", "gracias", "por favor", "plegaria", "amen", "pray", "please", "thanks", "thank you"),
+            "🤦" to listOf("facepalm", "decepcion", "mano", "cara", "verguenza", "disappointed", "smh"),
+            "💀" to listOf("calavera", "muerto", "morir", "huesos", "skull", "dead", "rip"),
+            "⬜" to listOf("cuadrado", "blanco", "vacio", "square", "white", "blank"),
+            "✨" to listOf("brillos", "estrellas", "magia", "brillante", "sparkles", "magic", "shine"),
+            "🎉" to listOf("fiesta", "celebracion", "cumpleanos", "confeti", "party", "celebration", "birthday"),
+            "💯" to listOf("cien", "perfecto", "100", "nota", "hundred", "perfect", "score"),
+            "⭐" to listOf("estrella", "star", "favorito", "favorite"),
+            "🚀" to listOf("cohete", "espacio", "rocket", "despegue", "space", "launch"),
+            "🎁" to listOf("regalo", "presente", "caja", "gift", "present", "box"),
+            "💡" to listOf("foco", "bombilla", "idea", "luz", "bulb", "light"),
+            "💥" to listOf("explosion", "choque", "boom", "golpe", "crash", "hit"),
+            "💣" to listOf("bomba", "boom", "dinamita", "bomb", "dynamite"),
+            "☕" to listOf("cafe", "taza", "desayuno", "coffee", "cup", "mug"),
+            "⚽" to listOf("futbol", "balon", "pelota", "gol", "soccer", "football", "ball", "goal"),
+            "🐶" to listOf("perro", "perrito", "dog", "can", "puppy"),
+            "🐱" to listOf("gato", "gatito", "michi", "cat", "felino", "kitty"),
+            "🐭" to listOf("raton", "mouse", "rat"),
             "🦊" to listOf("zorro", "fox"),
             "🐻" to listOf("oso", "bear"),
             "🐼" to listOf("panda"),
-            "🦁" to listOf("leon", "lion", "rey"),
+            "🦁" to listOf("leon", "lion", "rey", "king"),
             "🐯" to listOf("tigre", "tiger"),
             "🐵" to listOf("mono", "chango", "monkey"),
-            "🦄" to listOf("unicornio", "fantasia"),
-            "🐔" to listOf("pollo", "gallina"),
-            "🐧" to listOf("pinguino"),
+            "🦄" to listOf("unicornio", "fantasia", "unicorn", "fantasy"),
+            "🐔" to listOf("pollo", "gallina", "chicken", "hen"),
+            "🐧" to listOf("pinguino", "penguin"),
             "🐺" to listOf("lobo", "wolf"),
             "🐷" to listOf("cerdo", "chancho", "pig"),
-            "🐝" to listOf("abeja", "bee", "miel")
+            "🐝" to listOf("abeja", "bee", "miel", "honey")
         )
     }
 
@@ -153,7 +154,7 @@ fun StickerMetadataDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Metadatos y Busqueda del Sticker",
+                text = tr("Metadatos y Busqueda del Sticker", "Sticker Metadata & Search"),
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary,
                 fontSize = 18.sp
@@ -200,13 +201,13 @@ fun StickerMetadataDialog(
 
                     Column {
                         Text(
-                            text = if (stickerItem.isAnimated) "Sticker animado" else "Sticker estatico (512x512)",
+                            text = if (stickerItem.isAnimated) tr("Sticker animado", "Animated sticker") else tr("Sticker estatico (512x512)", "Static sticker (512x512)"),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = AccentTeal
                         )
                         Text(
-                            text = "Peso: ${stickerItem.processedSticker.formattedSize}",
+                            text = tr("Peso: ${stickerItem.processedSticker.formattedSize}", "Size: ${stickerItem.processedSticker.formattedSize}"),
                             fontSize = 11.sp,
                             color = TextSecondary
                         )
@@ -225,8 +226,8 @@ fun StickerMetadataDialog(
                             accessibilityText = newName.take(125)
                         }
                     },
-                    label = { Text("Nombre del sticker") },
-                    placeholder = { Text("Ej: Gato pensativo") },
+                    label = { Text(tr("Nombre del sticker", "Sticker name")) },
+                    placeholder = { Text(tr("Ej: Gato pensativo", "e.g. Thinking cat")) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = TextPrimary,
@@ -248,11 +249,11 @@ fun StickerMetadataDialog(
                         hasUserEditedKeywordsManually = true
                         accessibilityText = it.take(125)
                     },
-                    label = { Text("Palabras clave de busqueda") },
-                    placeholder = { Text("Ej: gato pensando risa humor") },
+                    label = { Text(tr("Palabras clave de busqueda", "Search keywords")) },
+                    placeholder = { Text(tr("Ej: gato pensando risa humor", "e.g. cat thinking laugh humor")) },
                     supportingText = {
                         Text(
-                            text = "${accessibilityText.length} / 125 caracteres (accessibility_text)",
+                            text = tr("${accessibilityText.length} / 125 caracteres (accessibility_text)", "${accessibilityText.length} / 125 characters (accessibility_text)"),
                             fontSize = 10.sp,
                             color = if (accessibilityText.length >= 120) WarningAmber else TextSecondary
                         )
@@ -279,7 +280,7 @@ fun StickerMetadataDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Emojis asociados para WhatsApp",
+                        text = tr("Emojis asociados para WhatsApp", "Associated emojis for WhatsApp"),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
@@ -305,7 +306,7 @@ fun StickerMetadataDialog(
                 ) {
                     if (selectedEmojis.isEmpty()) {
                         Text(
-                            text = "Toca abajo para asociar entre 1 y 3 emojis",
+                            text = tr("Toca abajo para asociar entre 1 y 3 emojis", "Tap below to link 1 to 3 emojis"),
                             fontSize = 12.sp,
                             color = WarningAmber
                         )
@@ -326,7 +327,7 @@ fun StickerMetadataDialog(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Icon(
                                         imageVector = Icons.Default.Close,
-                                        contentDescription = "Quitar emoji",
+                                        contentDescription = tr("Quitar emoji", "Remove emoji"),
                                         tint = TextSecondary,
                                         modifier = Modifier.size(12.dp)
                                     )
@@ -342,14 +343,14 @@ fun StickerMetadataDialog(
                 OutlinedTextField(
                     value = emojiSearchQuery,
                     onValueChange = { emojiSearchQuery = it },
-                    placeholder = { Text("Buscar emoji (ej: x, fuego, gato)", fontSize = 12.sp) },
+                    placeholder = { Text(tr("Buscar emoji (ej: x, fuego, gato)", "Search emoji (e.g. x, fire, cat)"), fontSize = 12.sp) },
                     singleLine = true,
                     trailingIcon = {
                         if (emojiSearchQuery.isNotEmpty()) {
                             IconButton(onClick = { emojiSearchQuery = "" }) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Limpiar busqueda",
+                                    contentDescription = tr("Limpiar busqueda", "Clear search"),
                                     tint = TextSecondary,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -417,7 +418,7 @@ fun StickerMetadataDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No se encontraron emojis para '$emojiSearchQuery'",
+                            text = tr("No se encontraron emojis para '$emojiSearchQuery'", "No emojis found for '$emojiSearchQuery'"),
                             fontSize = 12.sp,
                             color = TextSecondary
                         )
@@ -466,7 +467,7 @@ fun StickerMetadataDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
             ) {
                 Text(
-                    text = "Guardar",
+                    text = tr("Guardar", "Save"),
                     color = SurfaceDark,
                     fontWeight = FontWeight.Bold
                 )
@@ -474,7 +475,7 @@ fun StickerMetadataDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "Cancelar", color = TextSecondary)
+                Text(text = tr("Cancelar", "Cancel"), color = TextSecondary)
             }
         },
         containerColor = SurfaceDark

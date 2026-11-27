@@ -69,6 +69,7 @@ import com.stickerforge.app.model.VideoDurationMode
 import com.stickerforge.app.model.VideoSpeedConfig
 import com.stickerforge.app.model.sortedByOption
 import com.stickerforge.app.ui.components.PackSearchAndSortBar
+import com.stickerforge.app.util.tr
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -233,13 +234,13 @@ fun PackDetailScreen(
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = if (activePack.isAnimated) "Pack Animado" else "Pack Estatico",
+                                    text = if (activePack.isAnimated) tr("Pack Animado", "Animated Pack") else tr("Pack Estatico", "Static Pack"),
                                     fontSize = 11.sp,
                                     color = if (activePack.isAnimated) AnimatedPurple else AccentTeal,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = " • por ${activePack.publisher}",
+                                    text = tr(" • por ${activePack.publisher}", " • by ${activePack.publisher}"),
                                     fontSize = 11.sp,
                                     color = TextSecondary,
                                     maxLines = 1,
@@ -261,35 +262,35 @@ fun PackDetailScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Link,
-                            contentDescription = "Importar desde enlace (URL)",
+                            contentDescription = tr("Importar desde enlace (URL)", "Import from link (URL)"),
                             tint = AccentTeal
                         )
                     }
                     IconButton(onClick = { viewModel.navigateTo(CurrentScreen.PREVIEW) }) {
                         Icon(
                             imageVector = Icons.Default.Visibility,
-                            contentDescription = "Vista Previa de WhatsApp",
+                            contentDescription = tr("Vista Previa de WhatsApp", "WhatsApp Preview"),
                             tint = AccentTeal
                         )
                     }
                     IconButton(onClick = onProceedToPhase3) {
                         Icon(
                             imageVector = Icons.Default.Tune,
-                            contentDescription = "Metadatos y Tray Icon",
+                            contentDescription = tr("Metadatos y Tray Icon", "Metadata & Tray Icon"),
                             tint = EmeraldLight
                         )
                     }
                     IconButton(onClick = { showRenameDialog = true }) {
                         Icon(
                             imageVector = Icons.Default.Edit,
-                            contentDescription = "Renombrar pack",
+                            contentDescription = tr("Renombrar pack", "Rename pack"),
                             tint = TextSecondary
                         )
                     }
                     IconButton(onClick = { showDeleteConfirm = true }) {
                         Icon(
                             imageVector = Icons.Default.Delete,
-                            contentDescription = "Eliminar pack",
+                            contentDescription = tr("Eliminar pack", "Delete pack"),
                             tint = TextSecondary
                         )
                     }
@@ -337,7 +338,7 @@ fun PackDetailScreen(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = uiState.processingProgress.ifBlank { "Procesando stickers a 512x512 WebP..." },
+                            text = uiState.processingProgress.ifBlank { tr("Procesando stickers a 512x512 WebP...", "Processing stickers to 512x512 WebP...") },
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary
                         )
@@ -386,7 +387,7 @@ fun PackDetailScreen(
             onDismissRequest = { stickerIdToDelete = null },
             title = {
                 Text(
-                    text = "Eliminar sticker",
+                    text = tr("Eliminar sticker", "Delete sticker"),
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -394,7 +395,7 @@ fun PackDetailScreen(
             text = {
                 Column {
                     Text(
-                        text = "¿Estas seguro de que deseas eliminar este sticker del paquete?",
+                        text = tr("¿Estas seguro de que deseas eliminar este sticker del paquete?", "Are you sure you want to delete this sticker from the pack?"),
                         color = TextSecondary,
                         fontSize = 14.sp
                     )
@@ -417,7 +418,7 @@ fun PackDetailScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "No volver a preguntar",
+                            text = tr("No volver a preguntar", "Don't ask again"),
                             color = TextPrimary,
                             fontSize = 13.sp
                         )
@@ -435,12 +436,12 @@ fun PackDetailScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ErrorRed)
                 ) {
-                    Text("Eliminar", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Text(tr("Eliminar", "Delete"), color = TextPrimary, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { stickerIdToDelete = null }) {
-                    Text("Cancelar", color = TextSecondary)
+                    Text(tr("Cancelar", "Cancel"), color = TextSecondary)
                 }
             },
             containerColor = SurfaceDark
@@ -585,7 +586,7 @@ fun PackDetailScreen(
                     Text("⚠️", fontSize = 20.sp)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Diagnóstico de Importación",
+                        text = tr("Diagnóstico de Importación", "Import Diagnostics"),
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
                         fontSize = 17.sp
@@ -595,7 +596,7 @@ fun PackDetailScreen(
             text = {
                 Column {
                     Text(
-                        text = "Ocurrió un error al procesar el medio. Puedes copiar este diagnóstico para pegarlo y revisarlo en detalle:",
+                        text = tr("Ocurrió un error al procesar el medio. Puedes copiar este diagnóstico para pegarlo y revisarlo en detalle:", "An error occurred while processing the media. You can copy these diagnostics to inspect them in detail:"),
                         fontSize = 13.sp,
                         color = TextSecondary
                     )
@@ -626,7 +627,7 @@ fun PackDetailScreen(
                     onClick = {
                         clipboardManager.setText(AnnotatedString(diagText))
                         coroutineScope.launch {
-                            snackbarHostState.showSnackbar("Diagnóstico copiado al portapapeles")
+                            snackbarHostState.showSnackbar(tr("Diagnóstico copiado al portapapeles", "Diagnostics copied to clipboard"))
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
@@ -637,12 +638,12 @@ fun PackDetailScreen(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Copiar Diagnóstico", color = Color.White)
+                    Text(tr("Copiar Diagnóstico", "Copy Diagnostics"), color = Color.White)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.clearDiagnosticLog() }) {
-                    Text("Cerrar", color = TextSecondary)
+                    Text(tr("Cerrar", "Close"), color = TextSecondary)
                 }
             }
         )
@@ -721,14 +722,14 @@ fun PackHeaderStatus(
                         color = TextPrimary
                     )
                     Text(
-                        text = "Autor: ${pack.publisher} • " + if (pack.isAnimated) "Animado (WebP)" else "Estatico (WebP 512x512)",
+                        text = tr("Autor: ${pack.publisher}", "Author: ${pack.publisher}") + " • " + if (pack.isAnimated) tr("Animado (WebP)", "Animated (WebP)") else tr("Estatico (WebP 512x512)", "Static (WebP 512x512)"),
                         fontSize = 11.sp,
                         color = if (pack.isAnimated) AnimatedPurple else AccentTeal
                     )
                 }
                 Text(
                     text = if (pack.placeholderCount > 0) {
-                        "${pack.realCount} (+${pack.placeholderCount} temporales) / 30"
+                        tr("${pack.realCount} (+${pack.placeholderCount} temporales) / 30", "${pack.realCount} (+${pack.placeholderCount} temporary) / 30")
                     } else {
                         stringResource(R.string.pack_count_format, pack.count)
                     },
@@ -741,7 +742,7 @@ fun PackHeaderStatus(
             if (pack.placeholderCount > 0) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Incluye ${pack.placeholderCount} sticker(s) de relleno transparente temporal para habilitar exportacion a WhatsApp.",
+                    text = tr("Incluye ${pack.placeholderCount} sticker(s) de relleno transparente temporal para habilitar exportacion a WhatsApp.", "Includes ${pack.placeholderCount} temporary transparent filler sticker(s) to enable WhatsApp export."),
                     fontSize = 11.sp,
                     color = EmeraldLight.copy(alpha = 0.9f)
                 )
@@ -780,7 +781,7 @@ fun PackHeaderStatus(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Ver Metadatos y Tray Icon",
+                        text = tr("Ver Metadatos y Tray Icon", "View Metadata & Tray Icon"),
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -853,20 +854,20 @@ fun PlaceholderStickerCard(
         ) {
             Icon(
                 imageVector = Icons.Default.AddPhotoAlternate,
-                contentDescription = "Espacio disponible",
+                contentDescription = tr("Espacio disponible", "Available slot"),
                 tint = EmeraldLight.copy(alpha = 0.8f),
                 modifier = Modifier.size(26.dp)
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Espacio disponible",
+                text = tr("Espacio disponible", "Available slot"),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
                 color = TextSecondary,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
             Text(
-                text = "(Relleno temporal)",
+                text = tr("(Relleno temporal)", "(Temporary filler)"),
                 fontSize = 8.sp,
                 color = TextSecondary.copy(alpha = 0.7f),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -958,7 +959,7 @@ fun StickerGridCard(
                         modifier = Modifier.align(Alignment.TopEnd)
                     ) {
                         Text(
-                            text = "Sin emojis",
+                            text = tr("Sin emojis", "No emojis"),
                             fontSize = 8.sp,
                             fontWeight = FontWeight.Bold,
                             color = WarningAmber,
@@ -983,7 +984,7 @@ fun StickerGridCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Crop,
-                        contentDescription = "Editar recorte",
+                        contentDescription = tr("Editar recorte", "Edit crop"),
                         tint = AccentTeal,
                         modifier = Modifier.size(14.dp)
                     )
@@ -995,7 +996,7 @@ fun StickerGridCard(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Label,
-                        contentDescription = "Editar emojis y palabras clave",
+                        contentDescription = tr("Editar emojis y palabras clave", "Edit emojis & keywords"),
                         tint = EmeraldLight,
                         modifier = Modifier.size(14.dp)
                     )
@@ -1019,7 +1020,7 @@ fun StickerGridCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = "Eliminar",
+                        contentDescription = tr("Eliminar", "Delete"),
                         tint = Color(0xFFEA4335),
                         modifier = Modifier.size(14.dp)
                     )
@@ -1053,7 +1054,7 @@ fun AddStickerSlotCard(onClick: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Anadir",
+                text = tr("Anadir", "Add"),
                 style = MaterialTheme.typography.labelSmall,
                 color = TextSecondary
             )
@@ -1097,7 +1098,7 @@ fun EmptyPackView(
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
-            text = if (isAnimated) "Paquete Animado Vacio" else "Paquete Estatico Vacio",
+            text = if (isAnimated) tr("Paquete Animado Vacio", "Empty Animated Pack") else tr("Paquete Estatico Vacio", "Empty Static Pack"),
             style = MaterialTheme.typography.titleLarge,
             color = TextPrimary,
             fontWeight = FontWeight.Bold,
@@ -1108,7 +1109,7 @@ fun EmptyPackView(
 
         Text(
             text = if (isAnimated) {
-                "Selecciona entre 3 y 30 archivos animados o importa desde enlace (YouTube, Instagram, TikTok o X)."
+                tr("Selecciona entre 3 y 30 archivos animados o importa desde enlace (YouTube, Instagram, TikTok o X).", "Select 3 to 30 animated files or import from a link (YouTube, Instagram, TikTok, or X).")
             } else {
                 stringResource(R.string.empty_pack_hint)
             },
@@ -1160,7 +1161,7 @@ fun EmptyPackView(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Importar desde enlace (URL)",
+                    text = tr("Importar desde enlace (URL)", "Import from link (URL)"),
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                     color = Color.White
@@ -1185,7 +1186,7 @@ fun EmptyPackView(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Ver Metadatos y Tray Icon",
+                text = tr("Ver Metadatos y Tray Icon", "View Metadata & Tray Icon"),
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -1279,7 +1280,7 @@ fun EditPackDetailsDialog(
 
 @Composable
 fun UrlMediaImportDialog(
-    packName: String = "Paquete",
+    packName: String = tr("Paquete", "Pack"),
     isAnimatedPack: Boolean,
     packMaxDurationMs: Long = VideoSpeedConfig.MAX_WHATSAPP_DURATION_MS,
     onDismiss: () -> Unit,
@@ -1318,7 +1319,7 @@ fun UrlMediaImportDialog(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "Importar desde enlace",
+                    text = tr("Importar desde enlace", "Import from link"),
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary,
                     fontSize = 18.sp
@@ -1328,7 +1329,7 @@ fun UrlMediaImportDialog(
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Pega un enlace de YouTube, Instagram, TikTok, Twitter / X, Facebook o un archivo directo.",
+                    text = tr("Pega un enlace de YouTube, Instagram, TikTok, Twitter / X, Facebook o un archivo directo.", "Paste a link from YouTube, Instagram, TikTok, Twitter / X, Facebook, or a direct file URL."),
                     fontSize = 13.sp,
                     color = TextSecondary
                 )
@@ -1350,14 +1351,14 @@ fun UrlMediaImportDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = "Limite de duracion de WhatsApp (10 s)",
+                                text = tr("Limite de duracion de WhatsApp (10 s)", "WhatsApp duration limit (10 s)"),
                                 fontWeight = FontWeight.Bold,
                                 color = WarningAmber,
                                 fontSize = 11.sp
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "WhatsApp solo permite stickers animados de hasta 10 segundos (max. 9.6s en la app). Si el video dura mas (incluso horas), solo se descargaran y procesaran sus primeros segundos de forma optimizada.",
+                                text = tr("WhatsApp solo permite stickers animados de hasta 10 segundos (max. 9.6s en la app). Si el video dura mas (incluso horas), solo se descargaran y procesaran sus primeros segundos de forma optimizada.", "WhatsApp only allows animated stickers up to 10 seconds (max 9.6s in the app). If the video is longer (even hours), only its opening seconds will be downloaded and optimized."),
                                 fontSize = 10.sp,
                                 color = TextSecondary,
                                 lineHeight = 14.sp
@@ -1371,7 +1372,7 @@ fun UrlMediaImportDialog(
                 OutlinedTextField(
                     value = urlText,
                     onValueChange = { urlText = it },
-                    label = { Text("URL de la publicacion o video") },
+                    label = { Text(tr("URL de la publicacion o video", "Post or video URL")) },
                     placeholder = { Text("https://youtube.com/..., instagram.com/..., etc.") },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -1404,7 +1405,7 @@ fun UrlMediaImportDialog(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Pegar del portapapeles", color = AccentTeal, fontSize = 12.sp)
+                        Text(tr("Pegar del portapapeles", "Paste from clipboard"), color = AccentTeal, fontSize = 12.sp)
                     }
                 }
 
@@ -1416,13 +1417,13 @@ fun UrlMediaImportDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         val (label, badgeEmoji) = when (detectedPlatform) {
-                            SocialPlatform.YOUTUBE -> "Detectado: YouTube (Video o Short) con emoji ▶️" to "▶️"
-                            SocialPlatform.INSTAGRAM -> "Detectado: Instagram (Reel, Video o Foto) con emoji 📸" to "📸"
-                            SocialPlatform.TIKTOK -> "Detectado: TikTok (Video o Fotos) con emoji 🎵" to "🎵"
-                            SocialPlatform.TWITTER -> "Detectado: Twitter / X con emoji ✖️" to "✖️"
-                            SocialPlatform.FACEBOOK -> "Detectado: Facebook (Video, Reel o Foto) con emoji 👍" to "👍"
-                            SocialPlatform.DIRECT_LINK -> "Detectado: Enlace directo a archivo con emoji ✨" to "✨"
-                            SocialPlatform.UNKNOWN -> "Formato no especifico de red social (se intentara descarga directa)" to "🔗"
+                            SocialPlatform.YOUTUBE -> tr("Detectado: YouTube (Video o Short) con emoji ▶️", "Detected: YouTube (Video or Short) with emoji ▶️") to "▶️"
+                            SocialPlatform.INSTAGRAM -> tr("Detectado: Instagram (Reel, Video o Foto) con emoji 📸", "Detected: Instagram (Reel, Video, or Photo) with emoji 📸") to "📸"
+                            SocialPlatform.TIKTOK -> tr("Detectado: TikTok (Video o Fotos) con emoji 🎵", "Detected: TikTok (Video or Photos) with emoji 🎵") to "🎵"
+                            SocialPlatform.TWITTER -> tr("Detectado: Twitter / X con emoji ✖️", "Detected: Twitter / X with emoji ✖️") to "✖️"
+                            SocialPlatform.FACEBOOK -> tr("Detectado: Facebook (Video, Reel o Foto) con emoji 👍", "Detected: Facebook (Video, Reel, or Photo) with emoji 👍") to "👍"
+                            SocialPlatform.DIRECT_LINK -> tr("Detectado: Enlace directo a archivo con emoji ✨", "Detected: Direct file link with emoji ✨") to "✨"
+                            SocialPlatform.UNKNOWN -> tr("Formato no especifico de red social (se intentara descarga directa)", "No specific social network matched (will try direct download)") to "🔗"
                         }
 
                         Row(
@@ -1457,7 +1458,7 @@ fun UrlMediaImportDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Ajustes de velocidad",
+                                text = tr("Ajustes de velocidad", "Speed settings"),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
@@ -1483,7 +1484,7 @@ fun UrlMediaImportDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
             ) {
                 Text(
-                    text = "Descargar y convertir",
+                    text = tr("Descargar y convertir", "Download & convert"),
                     color = SurfaceDark,
                     fontWeight = FontWeight.Bold
                 )
@@ -1491,7 +1492,7 @@ fun UrlMediaImportDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "Cancelar", color = TextSecondary)
+                Text(text = tr("Cancelar", "Cancel"), color = TextSecondary)
             }
         },
         containerColor = SurfaceDark
@@ -1500,7 +1501,7 @@ fun UrlMediaImportDialog(
 
 @Composable
 fun AddAnimatedMediaOptionsDialog(
-    packName: String = "Paquete",
+    packName: String = tr("Paquete", "Pack"),
     packMaxDurationMs: Long = VideoSpeedConfig.MAX_WHATSAPP_DURATION_MS,
     onDismiss: () -> Unit,
     onPickGallery: (VideoSpeedConfig) -> Unit,
@@ -1529,7 +1530,7 @@ fun AddAnimatedMediaOptionsDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Anadir Sticker Animado",
+                text = tr("Anadir Sticker Animado", "Add Animated Sticker"),
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary,
                 fontSize = 18.sp
@@ -1563,13 +1564,13 @@ fun AddAnimatedMediaOptionsDialog(
                         Spacer(modifier = Modifier.width(14.dp))
                         Column {
                             Text(
-                                text = "Elegir de la galeria",
+                                text = tr("Elegir de la galeria", "Choose from gallery"),
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
                                 fontSize = 14.sp
                             )
                             Text(
-                                text = "Selecciona videos o GIFs descargados",
+                                text = tr("Selecciona videos o GIFs descargados", "Select downloaded videos or GIFs"),
                                 color = TextSecondary,
                                 fontSize = 12.sp
                             )
@@ -1600,13 +1601,13 @@ fun AddAnimatedMediaOptionsDialog(
                         Spacer(modifier = Modifier.width(14.dp))
                         Column {
                             Text(
-                                text = "Importar desde enlace (URL)",
+                                text = tr("Importar desde enlace (URL)", "Import from link (URL)"),
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
                                 fontSize = 14.sp
                             )
                             Text(
-                                text = "YouTube, Instagram, TikTok, Twitter / X, Facebook o enlace directo",
+                                text = tr("YouTube, Instagram, TikTok, Twitter / X, Facebook o enlace directo", "YouTube, Instagram, TikTok, Twitter / X, Facebook, or direct link"),
                                 color = TextSecondary,
                                 fontSize = 12.sp
                             )
@@ -1628,7 +1629,7 @@ fun AddAnimatedMediaOptionsDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Ajustes de velocidad",
+                            text = tr("Ajustes de velocidad", "Speed settings"),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = TextPrimary
@@ -1645,7 +1646,7 @@ fun AddAnimatedMediaOptionsDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "Cancelar", color = TextSecondary)
+                Text(text = tr("Cancelar", "Cancel"), color = TextSecondary)
             }
         },
         containerColor = SurfaceDark
@@ -1665,7 +1666,7 @@ fun AddStaticMediaOptionsDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Anadir Sticker",
+                text = tr("Anadir Sticker", "Add Sticker"),
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary,
                 fontSize = 18.sp
@@ -1699,13 +1700,13 @@ fun AddStaticMediaOptionsDialog(
                         Spacer(modifier = Modifier.width(14.dp))
                         Column {
                             Text(
-                                text = "Elegir fotos de la galeria",
+                                text = tr("Elegir fotos de la galeria", "Choose photos from gallery"),
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
                                 fontSize = 14.sp
                             )
                             Text(
-                                text = "Selecciona fotos o imagenes (JPG, PNG, WebP)",
+                                text = tr("Selecciona fotos o imagenes (JPG, PNG, WebP)", "Select photos or images (JPG, PNG, WebP)"),
                                 color = TextSecondary,
                                 fontSize = 12.sp
                             )
@@ -1736,13 +1737,13 @@ fun AddStaticMediaOptionsDialog(
                         Spacer(modifier = Modifier.width(14.dp))
                         Column {
                             Text(
-                                text = "Importar desde enlace (URL)",
+                                text = tr("Importar desde enlace (URL)", "Import from link (URL)"),
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
                                 fontSize = 14.sp
                             )
                             Text(
-                                text = "Instagram, TikTok, YouTube, Twitter / X o enlace directo",
+                                text = tr("Instagram, TikTok, YouTube, Twitter / X o enlace directo", "Instagram, TikTok, YouTube, Twitter / X, or direct link"),
                                 color = TextSecondary,
                                 fontSize = 12.sp
                             )
@@ -1754,7 +1755,7 @@ fun AddStaticMediaOptionsDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "Cancelar", color = TextSecondary)
+                Text(text = tr("Cancelar", "Cancel"), color = TextSecondary)
             }
         },
         containerColor = SurfaceDark
@@ -1806,7 +1807,7 @@ fun MoveStickerDialog(
             onDismissRequest = { showCreateNewDialog = false },
             title = {
                 Text(
-                    text = "Crear Nuevo Paquete",
+                    text = tr("Crear Nuevo Paquete", "Create New Pack"),
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -1814,7 +1815,7 @@ fun MoveStickerDialog(
             text = {
                 Column {
                     Text(
-                        text = "El nuevo paquete tendra el tipo " + if (sticker.isAnimated) "Animado" else "Estatico" + " para alojar este sticker.",
+                        text = tr("El nuevo paquete tendra el tipo " + (if (sticker.isAnimated) "Animado" else "Estatico") + " para alojar este sticker.", "The new pack will be " + (if (sticker.isAnimated) "Animated" else "Static") + " to hold this sticker."),
                         fontSize = 13.sp,
                         color = TextSecondary
                     )
@@ -1822,8 +1823,8 @@ fun MoveStickerDialog(
                     OutlinedTextField(
                         value = newPackName,
                         onValueChange = { newPackName = it },
-                        label = { Text("Nombre del paquete") },
-                        placeholder = { Text("Ej: Mis Favoritos") },
+                        label = { Text(tr("Nombre del paquete", "Pack name")) },
+                        placeholder = { Text(tr("Ej: Mis Favoritos", "e.g. My Favorites")) },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = EmeraldPrimary,
@@ -1838,18 +1839,18 @@ fun MoveStickerDialog(
             confirmButton = {
                 Button(
                     onClick = {
-                        val nameToUse = newPackName.trim().ifEmpty { "Nuevo Pack" }
+                        val nameToUse = newPackName.trim().ifEmpty { tr("Nuevo Pack", "New Pack") }
                         showCreateNewDialog = false
                         onCreateNewPack(nameToUse, sticker.isAnimated)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
                 ) {
-                    Text("Crear y Mover", color = SurfaceDark, fontWeight = FontWeight.Bold)
+                    Text(tr("Crear y Mover", "Create & Move"), color = SurfaceDark, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showCreateNewDialog = false }) {
-                    Text("Cancelar", color = TextSecondary)
+                    Text(tr("Cancelar", "Cancel"), color = TextSecondary)
                 }
             },
             containerColor = SurfaceDark
@@ -1920,7 +1921,7 @@ fun MoveStickerDialog(
                             color = TextPrimary
                         )
                         Text(
-                            text = "Tipo: ${if (sticker.isAnimated) "Animado" else "Estatico"} • ${sticker.processedSticker.formattedSize}",
+                            text = tr("Tipo: ${if (sticker.isAnimated) "Animado" else "Estatico"} • ${sticker.processedSticker.formattedSize}", "Type: ${if (sticker.isAnimated) "Animated" else "Static"} • ${sticker.processedSticker.formattedSize}"),
                             fontSize = 11.sp,
                             color = if (sticker.isAnimated) AnimatedPurple else AccentTeal
                         )
@@ -1937,7 +1938,7 @@ fun MoveStickerDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No tienes otros paquetes compatibles (" + (if (sticker.isAnimated) "Animados" else "Estaticos") + "). Puedes crear uno nuevo a continuacion.",
+                            text = tr("No tienes otros paquetes compatibles (" + (if (sticker.isAnimated) "Animados" else "Estaticos") + "). Puedes crear uno nuevo a continuacion.", "You have no other compatible packs (" + (if (sticker.isAnimated) "Animated" else "Static") + "). You can create a new one below."),
                             fontSize = 12.sp,
                             color = TextSecondary,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -1965,7 +1966,7 @@ fun MoveStickerDialog(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "No se encontraron paquetes que coincidan con \"${searchQuery.trim()}\".",
+                                text = tr("No se encontraron paquetes que coincidan con \"${searchQuery.trim()}\".", "No packs matched \"${searchQuery.trim()}\"."),
                                 fontSize = 12.sp,
                                 color = TextSecondary,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -2015,7 +2016,7 @@ fun MoveStickerDialog(
                                             color = if (isFull) TextSecondary else TextPrimary
                                         )
                                         Text(
-                                            text = "${targetPack.count} / 30 stickers" + if (isFull) " (Lleno)" else "",
+                                            text = "${targetPack.count} / 30 stickers" + if (isFull) tr(" (Lleno)", " (Full)") else "",
                                             fontSize = 11.sp,
                                             color = if (isFull) WarningAmber else EmeraldLight
                                         )
@@ -2051,7 +2052,7 @@ fun MoveStickerDialog(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "+ Crear Nuevo Paquete Destino",
+                        text = tr("+ Crear Nuevo Paquete Destino", "+ Create New Target Pack"),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -2061,7 +2062,7 @@ fun MoveStickerDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "Cancelar", color = TextSecondary)
+                Text(text = tr("Cancelar", "Cancel"), color = TextSecondary)
             }
         },
         containerColor = SurfaceDark

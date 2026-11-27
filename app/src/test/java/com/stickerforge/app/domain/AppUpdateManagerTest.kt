@@ -10,6 +10,12 @@ import org.junit.Test
 class AppUpdateManagerTest {
 
     @Test
+    fun repositoryOwnerMatchesCurrentGithubHandle() {
+        assertEquals("gabriel5znk", AppUpdateManager.GITHUB_OWNER)
+        assertEquals("zinko-stickers", AppUpdateManager.GITHUB_REPO)
+    }
+
+    @Test
     fun isNewerVersion_correctlyDetectsNewerVersions() {
         assertTrue(AppUpdateManager.isNewerVersion("1.2.0", "1.1.0"))
         assertTrue(AppUpdateManager.isNewerVersion("v1.2.0", "1.1.0"))
@@ -35,12 +41,12 @@ class AppUpdateManagerTest {
             "tag_name": "v1.2.0",
             "name": "v1.2.0 - Nuevas funciones",
             "body": "- Mejora de rendimiento\n- Correcciones",
-            "html_url": "https://github.com/Zinko5/zinko-stickers/releases/tag/v1.2.0",
+            "html_url": "https://github.com/gabriel5znk/zinko-stickers/releases/tag/v1.2.0",
             "assets": [
                 {
                     "name": "app-release.apk",
                     "size": 12000000,
-                    "browser_download_url": "https://github.com/Zinko5/zinko-stickers/releases/download/v1.2.0/app-release.apk"
+                    "browser_download_url": "https://github.com/gabriel5znk/zinko-stickers/releases/download/v1.2.0/app-release.apk"
                 }
             ]
         }
@@ -51,7 +57,7 @@ class AppUpdateManagerTest {
         assertEquals("1.2.0", info?.versionName)
         assertEquals("v1.2.0", info?.versionTag)
         assertEquals("v1.2.0 - Nuevas funciones", info?.releaseTitle)
-        assertEquals("https://github.com/Zinko5/zinko-stickers/releases/download/v1.2.0/app-release.apk", info?.downloadUrl)
+        assertEquals("https://github.com/gabriel5znk/zinko-stickers/releases/download/v1.2.0/app-release.apk", info?.downloadUrl)
         assertEquals(12000000L, info?.apkSizeBytes)
     }
 
@@ -62,12 +68,12 @@ class AppUpdateManagerTest {
             "tag_name": "v1.1.0",
             "name": "v1.1.0",
             "body": "Notas",
-            "html_url": "https://github.com/Zinko5/zinko-stickers/releases/tag/v1.1.0",
+            "html_url": "https://github.com/gabriel5znk/zinko-stickers/releases/tag/v1.1.0",
             "assets": [
                 {
                     "name": "app-release.apk",
                     "size": 12000000,
-                    "browser_download_url": "https://github.com/Zinko5/zinko-stickers/releases/download/v1.1.0/app-release.apk"
+                    "browser_download_url": "https://github.com/gabriel5znk/zinko-stickers/releases/download/v1.1.0/app-release.apk"
                 }
             ]
         }
@@ -84,7 +90,7 @@ class AppUpdateManagerTest {
             "tag_name": "v1.2.0",
             "name": "v1.2.0",
             "body": "Notas",
-            "html_url": "https://github.com/Zinko5/zinko-stickers/releases/tag/v1.2.0",
+            "html_url": "https://github.com/gabriel5znk/zinko-stickers/releases/tag/v1.2.0",
             "assets": [
                 {
                     "name": "source.zip",

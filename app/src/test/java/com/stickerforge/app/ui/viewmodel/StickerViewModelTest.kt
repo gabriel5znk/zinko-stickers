@@ -3,7 +3,9 @@ package com.stickerforge.app.ui.viewmodel
 import android.net.Uri
 import com.stickerforge.app.model.PackSortOption
 import com.stickerforge.app.model.StickerPack
+import com.stickerforge.app.model.AppLanguage
 import com.stickerforge.app.model.sortedByOption
+import com.stickerforge.app.util.AppLocale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,6 +29,7 @@ class StickerViewModelTest {
 
     @Before
     fun setUp() {
+        AppLocale.updateLanguage(AppLanguage.AUTO)
         viewModel = StickerViewModel()
     }
 
@@ -58,9 +61,28 @@ class StickerViewModelTest {
         viewModel.setSkipDeleteStickerConfirm(true)
         assertTrue(viewModel.uiState.value.skipDeleteStickerConfirm)
 
+        viewModel.setAppLanguage(AppLanguage.SPANISH)
         viewModel.resetDeleteStickerConfirm()
         assertFalse(viewModel.uiState.value.skipDeleteStickerConfirm)
         assertEquals("Confirmacion al eliminar stickers restablecida", viewModel.uiState.value.statusMessage)
+
+        viewModel.setAppLanguage(AppLanguage.ENGLISH)
+        viewModel.resetDeleteStickerConfirm()
+        assertEquals("Sticker deletion confirmation restored", viewModel.uiState.value.statusMessage)
+    }
+
+    @Test
+    fun testSetAppLanguageUpdatesStateAndLocale() {
+        viewModel.setAppLanguage(AppLanguage.ENGLISH)
+        assertEquals(AppLanguage.ENGLISH, viewModel.uiState.value.appLanguage)
+        assertTrue(AppLocale.isEnglish)
+
+        viewModel.setAppLanguage(AppLanguage.SPANISH)
+        assertEquals(AppLanguage.SPANISH, viewModel.uiState.value.appLanguage)
+        assertFalse(AppLocale.isEnglish)
+
+        viewModel.setAppLanguage(AppLanguage.AUTO)
+        assertEquals(AppLanguage.AUTO, viewModel.uiState.value.appLanguage)
     }
 
     @Test
@@ -261,6 +283,7 @@ class StickerViewModelTest {
             isAnimated = false
         )
 
+        viewModel.setAppLanguage(AppLanguage.SPANISH)
         var errorMessage = ""
         val result = viewModel.moveStickerToPack(
             sticker = staticSticker,
@@ -270,7 +293,17 @@ class StickerViewModelTest {
         )
 
         assertFalse("No se debe permitir mover sticker estatico a pack animado", result)
-        assertTrue("Debe informar la incompatibilidad", errorMessage.contains("animado") || errorMessage.contains("estatico"))
+        assertTrue("Debe informar la incompatibilidad en espanol", errorMessage.contains("animado") || errorMessage.contains("estatico"))
+
+        viewModel.setAppLanguage(AppLanguage.ENGLISH)
+        var englishError = ""
+        viewModel.moveStickerToPack(
+            sticker = staticSticker,
+            fromPackId = fromPackId,
+            toPackId = toPackId,
+            onError = { englishError = it }
+        )
+        assertTrue("Debe informar la incompatibilidad en ingles", englishError.contains("animated") || englishError.contains("static"))
     }
 
     @Test

@@ -1,5 +1,7 @@
 package com.stickerforge.app.domain
 
+import com.stickerforge.app.util.tr
+
 import android.content.Context
 import com.stickerforge.app.model.VideoDurationMode
 import com.stickerforge.app.model.VideoSpeedConfig
@@ -20,7 +22,13 @@ enum class SocialPlatform(
     TWITTER("Twitter / X", "✖️"),
     FACEBOOK("Facebook", "👍"),
     DIRECT_LINK("Enlace directo", "✨"),
-    UNKNOWN("Desconocido", "🔗")
+    UNKNOWN("Desconocido", "🔗");
+
+    fun localizedName(): String = when (this) {
+        DIRECT_LINK -> tr("Enlace directo", "Direct link")
+        UNKNOWN -> tr("Desconocido", "Unknown")
+        else -> displayName
+    }
 }
 
 data class UniversalMediaResult(

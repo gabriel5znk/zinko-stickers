@@ -40,6 +40,7 @@ import com.stickerforge.app.ui.theme.EmeraldLight
 import com.stickerforge.app.ui.theme.EmeraldPrimary
 import com.stickerforge.app.ui.theme.TextPrimary
 import com.stickerforge.app.ui.theme.TextSecondary
+import com.stickerforge.app.util.tr
 
 @Composable
 fun PackSortDropdownButton(
@@ -55,7 +56,7 @@ fun PackSortDropdownButton(
             IconButton(onClick = { expanded = true }) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Sort,
-                    contentDescription = "Ordenar paquetes",
+                    contentDescription = tr("Ordenar paquetes", "Sort packs"),
                     tint = TextPrimary
                 )
             }
@@ -66,13 +67,13 @@ fun PackSortDropdownButton(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Sort,
-                    contentDescription = "Ordenar",
+                    contentDescription = tr("Ordenar", "Sort"),
                     tint = EmeraldLight,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = selectedOption.shortLabel,
+                    text = selectedOption.shortDisplayLabel(),
                     fontSize = 12.sp,
                     color = TextPrimary,
                     maxLines = 1
@@ -90,7 +91,7 @@ fun PackSortDropdownButton(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = option.label,
+                            text = option.displayLabel(),
                             color = if (isSelected) EmeraldLight else TextPrimary,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                             fontSize = 13.sp
@@ -136,7 +137,7 @@ fun PackSearchAndSortBar(
             onValueChange = onSearchQueryChange,
             placeholder = {
                 Text(
-                    text = "Buscar paquete...",
+                    text = tr("Buscar paquete...", "Search pack..."),
                     fontSize = 13.sp,
                     color = TextSecondary
                 )
@@ -154,7 +155,7 @@ fun PackSearchAndSortBar(
                     IconButton(onClick = { onSearchQueryChange("") }) {
                         Icon(
                             imageVector = Icons.Default.Clear,
-                            contentDescription = "Limpiar busqueda",
+                            contentDescription = tr("Limpiar busqueda", "Clear search"),
                             tint = TextSecondary,
                             modifier = Modifier.size(16.dp)
                         )

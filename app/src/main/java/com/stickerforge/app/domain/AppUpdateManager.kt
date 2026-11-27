@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
+import com.stickerforge.app.util.tr
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -22,7 +23,7 @@ data class AppUpdateInfo(
 )
 
 object AppUpdateManager {
-    const val GITHUB_OWNER = "Zinko5"
+    const val GITHUB_OWNER = "gabriel5znk"
     const val GITHUB_REPO = "zinko-stickers"
     private const val GITHUB_LATEST_RELEASE_URL =
         "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/latest"
@@ -98,7 +99,7 @@ object AppUpdateManager {
         return AppUpdateInfo(
             versionName = parsedVersionName.ifBlank { tagName },
             versionTag = tagName,
-            releaseTitle = releaseTitle.ifBlank { "Actualización $tagName" },
+            releaseTitle = releaseTitle.ifBlank { tr("Actualización $tagName", "Update $tagName") },
             releaseNotes = releaseNotes,
             downloadUrl = apkUrl,
             apkSizeBytes = apkSize,
@@ -125,7 +126,7 @@ object AppUpdateManager {
                 return Result.success(null)
             }
             if (responseCode !in 200..299) {
-                return Result.failure(Exception("HTTP error $responseCode al consultar GitHub API"))
+                return Result.failure(Exception(tr("Error HTTP $responseCode al consultar GitHub API", "HTTP error $responseCode querying GitHub API")))
             }
 
             val jsonResponse = connection.inputStream.bufferedReader().use { it.readText() }
@@ -158,7 +159,7 @@ object AppUpdateManager {
             while (true) {
                 val url = URL(currentUrl)
                 if (url.protocol != "https") {
-                    return Result.failure(SecurityException("Solo se permiten descargas seguras HTTPS"))
+                    return Result.failure(SecurityException(tr("Solo se permiten descargas seguras HTTPS", "Only secure HTTPS downloads are allowed")))
                 }
 
                 connection = url.openConnection() as HttpURLConnection
@@ -178,16 +179,16 @@ object AppUpdateManager {
                 ) {
                     redirectCount++
                     if (redirectCount > MAX_REDIRECTS) {
-                        return Result.failure(Exception("Demasiadas redirecciones al descargar APK"))
+                        return Result.failure(Exception(tr("Demasiadas redirecciones al descargar APK", "Too many redirects downloading APK")))
                     }
                     currentUrl = connection.getHeaderField("Location")
-                        ?: return Result.failure(Exception("Cabecera Location no encontrada en redirección"))
+                        ?: return Result.failure(Exception(tr("Cabecera Location no encontrada en redirección", "Location header not found in redirect")))
                     connection.disconnect()
                     continue
                 }
 
                 if (status !in 200..299) {
-                    return Result.failure(Exception("Error HTTP $status al descargar archivo APK"))
+                    return Result.failure(Exception(tr("Error HTTP $status al descargar archivo APK", "HTTP error $status downloading APK file")))
                 }
                 break
             }

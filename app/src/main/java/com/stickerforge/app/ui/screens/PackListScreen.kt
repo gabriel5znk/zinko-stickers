@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Search
@@ -120,7 +121,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.stickerforge.app.R
+import com.stickerforge.app.model.AppLanguage
 import com.stickerforge.app.model.StickerPack
+import com.stickerforge.app.util.tr
 import com.stickerforge.app.ui.components.TransparencyGrid
 import com.stickerforge.app.ui.theme.AccentTeal
 import com.stickerforge.app.ui.theme.AnimatedPurple
@@ -156,6 +159,7 @@ fun PackListScreen(
     val isSelectionMode = selectedPackIds.isNotEmpty()
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
     var showBatchEditDialog by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
 
     BackHandler(enabled = isSelectionMode) {
         selectedPackIds = emptySet()
@@ -250,14 +254,14 @@ fun PackListScreen(
                         IconButton(onClick = { selectedPackIds = emptySet() }) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Cancelar seleccion",
+                                contentDescription = tr("Cancelar seleccion", "Cancel selection"),
                                 tint = TextPrimary
                             )
                         }
                     },
                     title = {
                         Text(
-                            text = "${selectedPackIds.size} seleccionado(s)",
+                            text = tr("${selectedPackIds.size} seleccionado(s)", "${selectedPackIds.size} selected"),
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp,
                             color = TextPrimary
@@ -276,7 +280,7 @@ fun PackListScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.SelectAll,
-                                contentDescription = "Seleccionar todos",
+                                contentDescription = tr("Seleccionar todos", "Select all"),
                                 tint = TextPrimary
                             )
                         }
@@ -289,21 +293,21 @@ fun PackListScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.FileDownload,
-                                contentDescription = "Respaldar seleccionados",
+                                contentDescription = tr("Respaldar seleccionados", "Back up selected"),
                                 tint = EmeraldLight
                             )
                         }
                         IconButton(onClick = { showBatchEditDialog = true }) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
-                                contentDescription = "Editar seleccionados",
+                                contentDescription = tr("Editar seleccionados", "Edit selected"),
                                 tint = AccentTeal
                             )
                         }
                         IconButton(onClick = { showBatchDeleteConfirm = true }) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
-                                contentDescription = "Eliminar seleccionados",
+                                contentDescription = tr("Eliminar seleccionados", "Delete selected"),
                                 tint = ErrorRed
                             )
                         }
@@ -345,7 +349,7 @@ fun PackListScreen(
                         }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Cerrar busqueda",
+                                contentDescription = tr("Cerrar busqueda", "Close search"),
                                 tint = TextSecondary
                             )
                         }
@@ -355,7 +359,7 @@ fun PackListScreen(
                             IconButton(onClick = { viewModel.setSearchQuery("") }) {
                                 Icon(
                                     imageVector = Icons.Default.Clear,
-                                    contentDescription = "Limpiar busqueda",
+                                    contentDescription = tr("Limpiar busqueda", "Clear search"),
                                     tint = TextSecondary
                                 )
                             }
@@ -384,7 +388,7 @@ fun PackListScreen(
                                     color = TextPrimary
                                 )
                                 Text(
-                                    text = "${uiState.packs.size} paquetes en total",
+                                    text = tr("${uiState.packs.size} paquetes en total", "${uiState.packs.size} total packs"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextSecondary
                                 )
@@ -395,7 +399,7 @@ fun PackListScreen(
                         IconButton(onClick = { isSearchActive = true }) {
                             Icon(
                                 imageVector = Icons.Default.Search,
-                                contentDescription = "Buscar paquetes",
+                                contentDescription = tr("Buscar paquetes", "Search packs"),
                                 tint = TextPrimary
                             )
                         }
@@ -410,7 +414,7 @@ fun PackListScreen(
                             IconButton(onClick = { showOptionsMenu = true }) {
                                 Icon(
                                     imageVector = Icons.Default.MoreVert,
-                                    contentDescription = "Opciones y ajustes",
+                                    contentDescription = tr("Opciones y ajustes", "Options & settings"),
                                     tint = TextPrimary
                                 )
                             }
@@ -436,13 +440,13 @@ fun PackListScreen(
                                         text = {
                                             Column {
                                                 Text(
-                                                    text = "Actualizar app (${uiState.availableUpdate?.versionTag})",
+                                                    text = tr("Actualizar app (${uiState.availableUpdate?.versionTag})", "Update app (${uiState.availableUpdate?.versionTag})"),
                                                     color = EmeraldLight,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 13.sp
                                                 )
                                                 Text(
-                                                    text = "Nueva version disponible",
+                                                    text = tr("Nueva version disponible", "New version available"),
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = TextSecondary
                                                 )
@@ -468,7 +472,7 @@ fun PackListScreen(
                                 }
 
                                 DropdownMenuItem(
-                                    text = { Text("Exportar Respaldo (.zip)", color = TextPrimary) },
+                                    text = { Text(tr("Exportar Respaldo (.zip)", "Export Backup (.zip)"), color = TextPrimary) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.FileDownload,
@@ -484,7 +488,7 @@ fun PackListScreen(
                                 )
 
                                 DropdownMenuItem(
-                                    text = { Text("Importar Respaldo (.zip)", color = TextPrimary) },
+                                    text = { Text(tr("Importar Respaldo (.zip)", "Import Backup (.zip)"), color = TextPrimary) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.FileUpload,
@@ -511,7 +515,7 @@ fun PackListScreen(
                                 )
 
                                 DropdownMenuItem(
-                                    text = { Text("Buscar actualizaciones", color = TextPrimary) },
+                                    text = { Text(tr("Buscar actualizaciones", "Check for updates"), color = TextPrimary) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.Update,
@@ -534,15 +538,15 @@ fun PackListScreen(
                                     text = {
                                         Column {
                                             Text(
-                                                text = "Restablecer confirmacion al borrar",
+                                                text = tr("Restablecer confirmacion al borrar", "Reset delete confirmation"),
                                                 color = TextPrimary,
                                                 fontSize = 13.sp
                                             )
                                             Text(
                                                 text = if (uiState.skipDeleteStickerConfirm) {
-                                                    "Actualmente omitida (tocar para activar)"
+                                                    tr("Actualmente omitida (tocar para activar)", "Currently skipped (tap to enable)")
                                                 } else {
-                                                    "Confirmacion activa"
+                                                    tr("Confirmacion activa", "Confirmation enabled")
                                                 },
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = if (uiState.skipDeleteStickerConfirm) WarningAmber else TextSecondary
@@ -559,6 +563,43 @@ fun PackListScreen(
                                     onClick = {
                                         showOptionsMenu = false
                                         viewModel.resetDeleteStickerConfirm()
+                                    }
+                                )
+
+                                HorizontalDivider(
+                                    color = Color(0x22FFFFFF),
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                )
+
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(
+                                                text = tr("Idioma / Language", "Language / Idioma"),
+                                                color = TextPrimary,
+                                                fontSize = 13.sp
+                                            )
+                                            Text(
+                                                text = when (uiState.appLanguage) {
+                                                    AppLanguage.AUTO -> tr("Automatico (Sistema)", "Automatic (System)")
+                                                    AppLanguage.SPANISH -> "Español"
+                                                    AppLanguage.ENGLISH -> "English"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = AccentTeal
+                                            )
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Language,
+                                            contentDescription = null,
+                                            tint = AccentTeal
+                                        )
+                                    },
+                                    onClick = {
+                                        showOptionsMenu = false
+                                        showLanguageDialog = true
                                     }
                                 )
                             }
@@ -612,7 +653,7 @@ fun PackListScreen(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "Procesando paquetes...",
+                            text = tr("Procesando paquetes...", "Processing packs..."),
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
@@ -692,10 +733,10 @@ fun PackListScreen(
                                         try {
                                             exportWhatsAppLauncher.launch(intent)
                                         } catch (e: Exception) {
-                                            Toast.makeText(context, "No se encontro aplicacion compatible de WhatsApp.", Toast.LENGTH_LONG).show()
+                                            Toast.makeText(context, tr("No se encontro aplicacion compatible de WhatsApp.", "No compatible WhatsApp app found."), Toast.LENGTH_LONG).show()
                                         }
                                     } else {
-                                        Toast.makeText(context, issues.firstOrNull() ?: "El paquete no cumple con los requisitos para WhatsApp.", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, issues.firstOrNull() ?: tr("El paquete no cumple con los requisitos para WhatsApp.", "This pack does not meet WhatsApp requirements."), Toast.LENGTH_LONG).show()
                                     }
                                 } else if (installed.size == 1) {
                                     val targetPkg = installed.first().packageName
@@ -705,10 +746,10 @@ fun PackListScreen(
                                         try {
                                             exportWhatsAppLauncher.launch(intent)
                                         } catch (e: Exception) {
-                                            Toast.makeText(context, "Error al lanzar WhatsApp: ${e.message}", Toast.LENGTH_LONG).show()
+                                            Toast.makeText(context, tr("Error al lanzar WhatsApp: ${e.message}", "Error launching WhatsApp: ${e.message}"), Toast.LENGTH_LONG).show()
                                         }
                                     } else {
-                                        Toast.makeText(context, issues.firstOrNull() ?: "El paquete no cumple con los requisitos para WhatsApp.", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, issues.firstOrNull() ?: tr("El paquete no cumple con los requisitos para WhatsApp.", "This pack does not meet WhatsApp requirements."), Toast.LENGTH_LONG).show()
                                     }
                                 } else {
                                     packForExportSelection = pack
@@ -727,7 +768,7 @@ fun PackListScreen(
             onDismissRequest = { packForExportSelection = null },
             title = {
                 Text(
-                    text = if (pack.isExportedToWhatsApp) "Actualizar en WhatsApp" else "Exportar a WhatsApp",
+                    text = if (pack.isExportedToWhatsApp) tr("Actualizar en WhatsApp", "Update in WhatsApp") else tr("Exportar a WhatsApp", "Export to WhatsApp"),
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary,
                     fontSize = 17.sp
@@ -737,9 +778,9 @@ fun PackListScreen(
                 Column {
                     Text(
                         text = if (pack.isExportedToWhatsApp)
-                            "Selecciona en cual aplicacion de WhatsApp deseas actualizar \"${pack.name}\":"
+                            tr("Selecciona en cual aplicacion de WhatsApp deseas actualizar \"${pack.name}\":", "Choose which WhatsApp app to update \"${pack.name}\" in:")
                         else
-                            "Selecciona en cual aplicacion de WhatsApp deseas anadir \"${pack.name}\":",
+                            tr("Selecciona en cual aplicacion de WhatsApp deseas anadir \"${pack.name}\":", "Choose which WhatsApp app to add \"${pack.name}\" to:"),
                         color = TextSecondary,
                         fontSize = 13.sp
                     )
@@ -755,10 +796,10 @@ fun PackListScreen(
                                     try {
                                         exportWhatsAppLauncher.launch(intent)
                                     } catch (e: Exception) {
-                                        Toast.makeText(context, "Error al lanzar ${pkg.title}: ${e.message}", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, tr("Error al lanzar ${pkg.title}: ${e.message}", "Error launching ${pkg.title}: ${e.message}"), Toast.LENGTH_LONG).show()
                                     }
                                 } else {
-                                    Toast.makeText(context, issues.firstOrNull() ?: "Error de validacion", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, issues.firstOrNull() ?: tr("Error de validacion", "Validation error"), Toast.LENGTH_LONG).show()
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
@@ -774,7 +815,7 @@ fun PackListScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = "Anadir a ${pkg.title}", color = SurfaceDark, fontWeight = FontWeight.Bold)
+                            Text(text = tr("Anadir a ${pkg.title}", "Add to ${pkg.title}"), color = SurfaceDark, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -782,10 +823,21 @@ fun PackListScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { packForExportSelection = null }) {
-                    Text("Cancelar", color = TextSecondary)
+                    Text(tr("Cancelar", "Cancel"), color = TextSecondary)
                 }
             },
             containerColor = SurfaceDark
+        )
+    }
+
+    if (showLanguageDialog) {
+        AppLanguageDialog(
+            currentLanguage = uiState.appLanguage,
+            onSelectLanguage = { selected ->
+                viewModel.setAppLanguage(selected)
+                showLanguageDialog = false
+            },
+            onDismiss = { showLanguageDialog = false }
         )
     }
 
@@ -830,14 +882,14 @@ fun PackListScreen(
             onDismissRequest = { showBatchDeleteConfirm = false },
             title = {
                 Text(
-                    text = "Eliminar ${selectedPackIds.size} paquete(s)",
+                    text = tr("Eliminar ${selectedPackIds.size} paquete(s)", "Delete ${selectedPackIds.size} pack(s)"),
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
             },
             text = {
                 Text(
-                    text = "¿Estas seguro de que deseas eliminar los ${selectedPackIds.size} paquetes seleccionados? Esta accion no se puede deshacer.",
+                    text = tr("¿Estas seguro de que deseas eliminar los ${selectedPackIds.size} paquetes seleccionados? Esta accion no se puede deshacer.", "Are you sure you want to delete the ${selectedPackIds.size} selected packs? This action cannot be undone."),
                     color = TextSecondary
                 )
             },
@@ -850,12 +902,12 @@ fun PackListScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ErrorRed)
                 ) {
-                    Text("Eliminar todos", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Text(tr("Eliminar todos", "Delete all"), color = TextPrimary, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showBatchDeleteConfirm = false }) {
-                    Text("Cancelar", color = TextSecondary)
+                    Text(tr("Cancelar", "Cancel"), color = TextSecondary)
                 }
             },
             containerColor = SurfaceDark
@@ -912,7 +964,7 @@ fun PackFilterChipsRow(
         FilterChip(
             selected = selectedFilter == PackFilter.ALL,
             onClick = { onSelectFilter(PackFilter.ALL) },
-            label = { Text("Todos (${packs.size})", fontSize = 12.sp) },
+            label = { Text(tr("Todos (${packs.size})", "All (${packs.size})"), fontSize = 12.sp) },
             colors = FilterChipDefaults.filterChipColors(
                 selectedContainerColor = EmeraldPrimary.copy(alpha = 0.2f),
                 selectedLabelColor = EmeraldLight,
@@ -929,7 +981,7 @@ fun PackFilterChipsRow(
         FilterChip(
             selected = selectedFilter == PackFilter.STATIC,
             onClick = { onSelectFilter(PackFilter.STATIC) },
-            label = { Text("Estaticos ($staticCount)", fontSize = 12.sp) },
+            label = { Text(tr("Estaticos ($staticCount)", "Static ($staticCount)"), fontSize = 12.sp) },
             colors = FilterChipDefaults.filterChipColors(
                 selectedContainerColor = AccentTeal.copy(alpha = 0.2f),
                 selectedLabelColor = AccentTeal,
@@ -946,7 +998,7 @@ fun PackFilterChipsRow(
         FilterChip(
             selected = selectedFilter == PackFilter.ANIMATED,
             onClick = { onSelectFilter(PackFilter.ANIMATED) },
-            label = { Text("Animados ($animatedCount)", fontSize = 12.sp) },
+            label = { Text(tr("Animados ($animatedCount)", "Animated ($animatedCount)"), fontSize = 12.sp) },
             colors = FilterChipDefaults.filterChipColors(
                 selectedContainerColor = AnimatedPurple.copy(alpha = 0.2f),
                 selectedLabelColor = AnimatedPurple,
@@ -963,7 +1015,7 @@ fun PackFilterChipsRow(
         FilterChip(
             selected = selectedFilter == PackFilter.NOT_EXPORTED,
             onClick = { onSelectFilter(PackFilter.NOT_EXPORTED) },
-            label = { Text("Sin exportar ($notExportedCount)", fontSize = 12.sp) },
+            label = { Text(tr("Sin exportar ($notExportedCount)", "Not exported ($notExportedCount)"), fontSize = 12.sp) },
             colors = FilterChipDefaults.filterChipColors(
                 selectedContainerColor = WarningAmber.copy(alpha = 0.2f),
                 selectedLabelColor = WarningAmber,
@@ -1050,7 +1102,7 @@ fun PackCardItem(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Sin stickers",
+                            text = tr("Sin stickers", "No stickers"),
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
                         )
@@ -1143,7 +1195,7 @@ fun PackCardItem(
                     modifier = Modifier.align(Alignment.TopStart)
                 ) {
                     Text(
-                        text = if (pack.isAnimated) "Animado" else "Estatico",
+                        text = if (pack.isAnimated) tr("Animado", "Animated") else tr("Estatico", "Static"),
                         color = Color.White,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
@@ -1151,7 +1203,7 @@ fun PackCardItem(
                     )
                 }
 
-                // Badge sutil: "En WhatsApp"
+                // Badge sutil: tr("En WhatsApp", "In WhatsApp")
                 if (pack.isExportedToWhatsApp) {
                     Surface(
                         color = Color(0xDD075E54), // Verde sutil WhatsApp
@@ -1170,7 +1222,7 @@ fun PackCardItem(
                             )
                             Spacer(modifier = Modifier.width(3.dp))
                             Text(
-                                text = "En WhatsApp",
+                                text = tr("En WhatsApp", "In WhatsApp"),
                                 color = Color.White,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold
@@ -1197,7 +1249,7 @@ fun PackCardItem(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "por ${pack.publisher}",
+                            text = tr("por ${pack.publisher}", "by ${pack.publisher}"),
                             fontSize = 11.sp,
                             color = TextSecondary,
                             maxLines = 1,
@@ -1213,7 +1265,7 @@ fun PackCardItem(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Send,
-                                contentDescription = if (pack.isExportedToWhatsApp) "Actualizar en WhatsApp" else "Exportar a WhatsApp",
+                                contentDescription = if (pack.isExportedToWhatsApp) tr("Actualizar en WhatsApp", "Update in WhatsApp") else tr("Exportar a WhatsApp", "Export to WhatsApp"),
                                 tint = if (pack.canExport) EmeraldLight else TextSecondary.copy(alpha = 0.4f),
                                 modifier = Modifier.size(16.dp)
                             )
@@ -1227,7 +1279,7 @@ fun PackCardItem(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
-                                contentDescription = "Eliminar paquete",
+                                contentDescription = tr("Eliminar paquete", "Delete pack"),
                                 tint = TextSecondary.copy(alpha = 0.8f),
                                 modifier = Modifier.size(16.dp)
                             )
@@ -1259,7 +1311,7 @@ fun PackCardItem(
                             )
                             Spacer(modifier = Modifier.width(3.dp))
                             Text(
-                                text = if (pack.isExportedToWhatsApp) "Instalado" else "Listo",
+                                text = if (pack.isExportedToWhatsApp) tr("Instalado", "Installed") else tr("Listo", "Ready"),
                                 fontSize = 11.sp,
                                 color = EmeraldLight,
                                 fontWeight = FontWeight.Bold
@@ -1300,7 +1352,7 @@ fun BatchEditPacksDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Editar $selectedCount paquete(s)",
+                text = tr("Editar $selectedCount paquete(s)", "Edit $selectedCount pack(s)"),
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary
             )
@@ -1308,14 +1360,14 @@ fun BatchEditPacksDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Deja un campo vacio si no deseas modificarlo en los paquetes seleccionados.",
+                    text = tr("Deja un campo vacio si no deseas modificarlo en los paquetes seleccionados.", "Leave a field blank if you do not want to change it on the selected packs."),
                     fontSize = 12.sp,
                     color = TextSecondary
                 )
                 OutlinedTextField(
                     value = newName,
                     onValueChange = { newName = it },
-                    label = { Text("Nuevo nombre del pack (opcional)") },
+                    label = { Text(tr("Nuevo nombre del pack (opcional)", "New pack name (optional)")) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = EmeraldPrimary,
@@ -1328,7 +1380,7 @@ fun BatchEditPacksDialog(
                 OutlinedTextField(
                     value = newPublisher,
                     onValueChange = { newPublisher = it },
-                    label = { Text("Nuevo nombre del autor (opcional)") },
+                    label = { Text(tr("Nuevo nombre del autor (opcional)", "New author name (optional)")) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = EmeraldPrimary,
@@ -1346,17 +1398,18 @@ fun BatchEditPacksDialog(
                 onClick = { onConfirm(newName.takeIf { it.isNotBlank() }, newPublisher.takeIf { it.isNotBlank() }) },
                 colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
             ) {
-                Text("Aplicar", color = SurfaceDark, fontWeight = FontWeight.Bold)
+                Text(tr("Aplicar", "Apply"), color = SurfaceDark, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar", color = TextSecondary)
+                Text(tr("Cancelar", "Cancel"), color = TextSecondary)
             }
         },
         containerColor = SurfaceDark
     )
 }
+
 
 @Composable
 fun EmptyPacksResultView(
@@ -1404,7 +1457,7 @@ fun EmptyPacksResultView(
                 colors = ButtonDefaults.buttonColors(containerColor = CardDark),
                 shape = RoundedCornerShape(10.dp)
             ) {
-                Text(text = "Limpiar busqueda", color = TextPrimary)
+                Text(text = tr("Limpiar busqueda", "Clear search"), color = TextPrimary)
             }
         } else {
             Button(
@@ -1573,9 +1626,9 @@ fun CreatePackDialog(
                     ) {
                         Text(
                             text = if (showAdvancedDuration) {
-                                "Ocultar opciones avanzadas"
+                                tr("Ocultar opciones avanzadas", "Hide advanced options")
                             } else {
-                                "Opciones avanzadas (duracion max: ${String.format(java.util.Locale.US, "%.1fs", maxDurationSec)})"
+                                tr("Opciones avanzadas (duracion max: ${String.format(java.util.Locale.US, "%.1fs", maxDurationSec)})", "Advanced options (max duration: ${String.format(java.util.Locale.US, "%.1fs", maxDurationSec)})")
                             },
                             fontSize = 12.sp,
                             color = EmeraldLight
@@ -1589,7 +1642,7 @@ fun CreatePackDialog(
                                 .padding(10.dp)
                         ) {
                             Text(
-                                text = "Duracion maxima por sticker: ${String.format(java.util.Locale.US, "%.1fs", maxDurationSec)}",
+                                text = tr("Duracion maxima por sticker: ${String.format(java.util.Locale.US, "%.1fs", maxDurationSec)}", "Max duration per sticker: ${String.format(java.util.Locale.US, "%.1fs", maxDurationSec)}"),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
@@ -1607,7 +1660,7 @@ fun CreatePackDialog(
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text(
-                                text = "WhatsApp exige menos de 10s (maximo 9.6s; minimo 1.0s para animacion fluida).",
+                                text = tr("WhatsApp exige menos de 10s (maximo 9.6s; minimo 1.0s para animacion fluida).", "WhatsApp requires under 10s (max 9.6s; min 1.0s for smooth animation)."),
                                 fontSize = 11.sp,
                                 color = TextSecondary
                             )
@@ -1643,6 +1696,7 @@ fun CreatePackDialog(
     )
 }
 
+
 @Composable
 fun DeletePackConfirmDialog(
     packName: String,
@@ -1660,7 +1714,7 @@ fun DeletePackConfirmDialog(
         },
         text = {
             Text(
-                text = "${stringResource(R.string.delete_pack_confirm)}\n\nPaquete: $packName",
+                text = tr("${stringResource(R.string.delete_pack_confirm)}\n\nPaquete: $packName", "${stringResource(R.string.delete_pack_confirm)}\n\nPack: $packName"),
                 color = TextSecondary
             )
         },
@@ -1688,6 +1742,7 @@ fun DeletePackConfirmDialog(
     )
 }
 
+
 @Composable
 fun ExportBackupDialog(
     packs: List<StickerPack>,
@@ -1710,7 +1765,7 @@ fun ExportBackupDialog(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Exportar Respaldo (.zip)",
+                    text = tr("Exportar Respaldo (.zip)", "Export Backup (.zip)"),
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary,
                     fontSize = 18.sp
@@ -1720,7 +1775,7 @@ fun ExportBackupDialog(
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Selecciona los paquetes que deseas incluir en el archivo comprimido para respaldar o compartir:",
+                    text = tr("Selecciona los paquetes que deseas incluir en el archivo comprimido para respaldar o compartir:", "Select the packs to include in the zip archive to back up or share:"),
                     color = TextSecondary,
                     fontSize = 13.sp
                 )
@@ -1760,14 +1815,14 @@ fun ExportBackupDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Seleccionar todos (${packs.size})",
+                        text = tr("Seleccionar todos (${packs.size})", "Select all (${packs.size})"),
                         fontWeight = FontWeight.SemiBold,
                         color = TextPrimary,
                         fontSize = 13.sp
                     )
                     Spacer(modifier = Modifier.weight(1f))
                     Text(
-                        text = "${selectedPackIds.size} elegidos",
+                        text = tr("${selectedPackIds.size} elegidos", "${selectedPackIds.size} chosen"),
                         color = AccentTeal,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
@@ -1784,7 +1839,7 @@ fun ExportBackupDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No hay paquetes creados para exportar.",
+                            text = tr("No hay paquetes creados para exportar.", "No packs created to export."),
                             color = TextSecondary,
                             fontSize = 13.sp
                         )
@@ -1874,7 +1929,7 @@ fun ExportBackupDialog(
                                     )
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = if (pack.isAnimated) "Animado" else "Estatico",
+                                            text = if (pack.isAnimated) tr("Animado", "Animated") else tr("Estatico", "Static"),
                                             color = if (pack.isAnimated) AnimatedPurple else AccentTeal,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Medium
@@ -1902,7 +1957,7 @@ fun ExportBackupDialog(
                 )
             ) {
                 Text(
-                    text = "Exportar (${selectedPackIds.size})",
+                    text = tr("Exportar (${selectedPackIds.size})", "Export (${selectedPackIds.size})"),
                     color = SurfaceDark,
                     fontWeight = FontWeight.Bold
                 )
@@ -1911,7 +1966,7 @@ fun ExportBackupDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(
-                    text = "Cancelar",
+                    text = tr("Cancelar", "Cancel"),
                     color = TextSecondary
                 )
             }
@@ -1919,4 +1974,106 @@ fun ExportBackupDialog(
         containerColor = SurfaceDark
     )
 }
+
+@Composable
+private fun AppLanguageDialog(
+    currentLanguage: AppLanguage,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val options = listOf(
+        Triple(
+            AppLanguage.AUTO,
+            tr("Automatico (Sistema)", "Automatic (System)"),
+            tr("Detecta el idioma de tu dispositivo", "Follows your device language")
+        ),
+        Triple(
+            AppLanguage.SPANISH,
+            "Español",
+            tr("Usar siempre espanol", "Always use Spanish")
+        ),
+        Triple(
+            AppLanguage.ENGLISH,
+            "English",
+            tr("Usar siempre ingles", "Always use English")
+        )
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = tr("Idioma de la aplicacion", "App language"),
+                color = TextPrimary,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = tr(
+                        "Cambia el idioma de la interfaz al instante:",
+                        "Switch the interface language immediately:"
+                    ),
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                options.forEach { (language, title, subtitle) ->
+                    val selected = currentLanguage == language
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) EmeraldPrimary.copy(alpha = 0.14f) else CardDark)
+                            .border(
+                                width = 1.dp,
+                                color = if (selected) EmeraldPrimary.copy(alpha = 0.6f) else Color.Transparent,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .selectable(
+                                selected = selected,
+                                onClick = { onSelectLanguage(language) }
+                            )
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.RadioButton(
+                            selected = selected,
+                            onClick = { onSelectLanguage(language) },
+                            colors = androidx.compose.material3.RadioButtonDefaults.colors(
+                                selectedColor = EmeraldPrimary,
+                                unselectedColor = TextSecondary
+                            )
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = title,
+                                color = TextPrimary,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                text = subtitle,
+                                color = TextSecondary,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = tr("Cerrar", "Close"),
+                    color = TextSecondary
+                )
+            }
+        },
+        containerColor = SurfaceDark
+    )
+}
+
 

@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.stickerforge.app.model.ProcessedSticker
+import com.stickerforge.app.util.tr
 import com.stickerforge.app.ui.components.TransparencyGrid
 import com.stickerforge.app.ui.theme.AccentTeal
 import com.stickerforge.app.ui.theme.CardDark
@@ -76,7 +77,7 @@ fun StickerPreviewScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Sticker Listo para WhatsApp",
+                        text = tr("Sticker Listo para WhatsApp", "Sticker Ready for WhatsApp"),
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -85,7 +86,7 @@ fun StickerPreviewScreen(
                     IconButton(onClick = onBackToCrop) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver al recorte",
+                            contentDescription = tr("Volver al recorte", "Back to crop"),
                             tint = TextPrimary
                         )
                     }
@@ -104,7 +105,7 @@ fun StickerPreviewScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "Tu sticker ha sido procesado cumpliendo todas las normas oficiales",
+                text = tr("Tu sticker ha sido procesado cumpliendo todas las normas oficiales", "Your sticker has been processed following all official specs"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
                 textAlign = TextAlign.Center
@@ -129,7 +130,7 @@ fun StickerPreviewScreen(
                         .data(sticker.file)
                         .crossfade(true)
                         .build(),
-                    contentDescription = "Sticker procesado",
+                    contentDescription = tr("Sticker procesado", "Processed sticker"),
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -149,7 +150,7 @@ fun StickerPreviewScreen(
                         .padding(16.dp)
                 ) {
                     Text(
-                        text = "Verificacion Tecnica WhatsApp",
+                        text = tr("Verificacion Tecnica WhatsApp", "WhatsApp Technical Check"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = AccentTeal
@@ -157,20 +158,20 @@ fun StickerPreviewScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     StatusItem(
-                        title = "Resolucion exacta",
+                        title = tr("Resolucion exacta", "Exact resolution"),
                         value = "${sticker.width} x ${sticker.height} px",
                         isValid = sticker.width == 512 && sticker.height == 512
                     )
 
                     StatusItem(
-                        title = "Peso del archivo",
-                        value = "${sticker.formattedSize} (Limite: 100 KB)",
+                        title = tr("Peso del archivo", "File size"),
+                        value = tr("${sticker.formattedSize} (Limite: 100 KB)", "${sticker.formattedSize} (Limit: 100 KB)"),
                         isValid = sticker.isUnder100KB
                     )
 
                     StatusItem(
-                        title = "Formato de salida",
-                        value = "WebP con canal alfa",
+                        title = tr("Formato de salida", "Output format"),
+                        value = tr("WebP con canal alfa", "WebP with alpha channel"),
                         isValid = true
                     )
                 }
@@ -194,7 +195,7 @@ fun StickerPreviewScreen(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Continuar a Metadatos",
+                    text = tr("Continuar a Metadatos", "Continue to Metadata"),
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     color = SurfaceDark
@@ -220,7 +221,7 @@ fun StickerPreviewScreen(
                         tint = TextPrimary
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = "Reajustar", color = TextPrimary)
+                    Text(text = tr("Reajustar", "Readjust"), color = TextPrimary)
                 }
 
                 OutlinedButton(
@@ -236,7 +237,7 @@ fun StickerPreviewScreen(
                         tint = TextPrimary
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = "Inicio", color = TextPrimary)
+                    Text(text = tr("Inicio", "Home"), color = TextPrimary)
                 }
             }
         }

@@ -3,15 +3,21 @@ package com.stickerforge.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import com.stickerforge.app.util.AppLocale
+import com.stickerforge.app.util.tr
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stickerforge.app.ui.screens.CropScreen
 import com.stickerforge.app.ui.screens.PackDetailScreen
@@ -48,6 +54,16 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     val uiState by stickerViewModel.uiState.collectAsStateWithLifecycle()
+                    val baseContext = LocalContext.current
+                    val localizedCtx = remember(baseContext, uiState.appLanguage) {
+                        AppLocale.localizedContext(baseContext, uiState.appLanguage)
+                    }
+                    CompositionLocalProvider(
+                        LocalContext provides localizedCtx,
+                        LocalConfiguration provides localizedCtx.resources.configuration,
+                        LocalActivityResultRegistryOwner provides this@MainActivity,
+                        LocalOnBackPressedDispatcherOwner provides this@MainActivity
+                    ) {
                     val context = LocalContext.current
                     var activeSharePayload by remember { pendingSharePayload }
                     var pendingSpeedTarget by remember { mutableStateOf<Pair<SharedMediaPayload, String>?>(null) }
@@ -103,7 +119,7 @@ class MainActivity : ComponentActivity() {
                     pendingSpeedTarget?.let { (payload, targetPackId) ->
                         val targetPack = uiState.packs.firstOrNull { it.id == targetPackId }
                         VideoSpeedConfigDialog(
-                            packName = targetPack?.name ?: "Paquete",
+                            packName = targetPack?.name ?: tr("Paquete", "Pack"),
                             packMaxDurationMs = targetPack?.effectiveMaxDurationMs ?: 9600L,
                             onDismiss = { pendingSpeedTarget = null },
                             onConfirm = { speedConfig ->
@@ -172,6 +188,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         }
+                    }
                     }
                 }
             }

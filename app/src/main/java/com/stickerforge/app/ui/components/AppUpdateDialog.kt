@@ -52,6 +52,7 @@ import com.stickerforge.app.ui.theme.ErrorRed
 import com.stickerforge.app.ui.theme.SurfaceDark
 import com.stickerforge.app.ui.theme.TextPrimary
 import com.stickerforge.app.ui.theme.TextSecondary
+import com.stickerforge.app.util.tr
 import java.util.Locale
 
 @Composable
@@ -72,7 +73,7 @@ fun AppUpdateDialog(
     val sizeMb = if (updateInfo.apkSizeBytes > 0) {
         String.format(Locale.US, "%.1f MB", updateInfo.apkSizeBytes / (1024.0 * 1024.0))
     } else {
-        "APK Oficial"
+        tr("APK Oficial", "Official APK")
     }
 
     AlertDialog(
@@ -103,7 +104,7 @@ fun AppUpdateDialog(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = if (readyToInstall) "Actualización lista" else "Nueva versión disponible",
+                        text = if (readyToInstall) tr("Actualización lista", "Update ready") else tr("Nueva versión disponible", "New version available"),
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
                         color = TextPrimary
@@ -135,7 +136,7 @@ fun AppUpdateDialog(
                     ) {
                         Column {
                             Text(
-                                text = "Instalada",
+                                text = tr("Instalada", "Installed"),
                                 fontSize = 11.sp,
                                 color = TextSecondary
                             )
@@ -156,7 +157,7 @@ fun AppUpdateDialog(
 
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = "Nueva ($sizeMb)",
+                                text = tr("Nueva ($sizeMb)", "New ($sizeMb)"),
                                 fontSize = 11.sp,
                                 color = TextSecondary
                             )
@@ -175,7 +176,7 @@ fun AppUpdateDialog(
                 // Notas de la versión
                 if (updateInfo.releaseNotes.isNotBlank()) {
                     Text(
-                        text = "Novedades de la actualización:",
+                        text = tr("Novedades de la actualización:", "What's new in this update:"),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                         fontWeight = FontWeight.Medium
@@ -210,7 +211,7 @@ fun AppUpdateDialog(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "Descargando actualización...",
+                                text = tr("Descargando actualización...", "Downloading update..."),
                                 fontSize = 12.sp,
                                 color = TextSecondary
                             )
@@ -248,7 +249,10 @@ fun AppUpdateDialog(
                 } else if (readyToInstall) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "El instalador descargó el APK correctamente. Presiona 'Instalar ahora' para continuar.",
+                        text = tr(
+                            "El instalador descargó el APK correctamente. Presiona 'Instalar ahora' para continuar.",
+                            "The APK downloaded successfully. Tap 'Install now' to continue."
+                        ),
                         fontSize = 12.sp,
                         color = EmeraldLight
                     )
@@ -270,7 +274,7 @@ fun AppUpdateDialog(
                     onClick = onInstall,
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
                 ) {
-                    Text("Instalar ahora", color = SurfaceDark, fontWeight = FontWeight.Bold)
+                    Text(tr("Instalar ahora", "Install now"), color = SurfaceDark, fontWeight = FontWeight.Bold)
                 }
             } else if (isDownloading) {
                 Row(
@@ -283,7 +287,7 @@ fun AppUpdateDialog(
                         strokeWidth = 2.dp
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Descargando...", color = TextSecondary, fontSize = 13.sp)
+                    Text(tr("Descargando...", "Downloading..."), color = TextSecondary, fontSize = 13.sp)
                 }
             } else {
                 Button(
@@ -297,7 +301,7 @@ fun AppUpdateDialog(
                         tint = SurfaceDark
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Actualizar ahora", color = SurfaceDark, fontWeight = FontWeight.Bold)
+                    Text(tr("Actualizar ahora", "Update now"), color = SurfaceDark, fontWeight = FontWeight.Bold)
                 }
             }
         },
@@ -306,7 +310,7 @@ fun AppUpdateDialog(
                 Column(horizontalAlignment = Alignment.End) {
                     Row {
                         TextButton(onClick = onDismiss) {
-                            Text("Más tarde", color = TextSecondary)
+                            Text(tr("Más tarde", "Later"), color = TextSecondary)
                         }
                     }
                     TextButton(
@@ -314,7 +318,7 @@ fun AppUpdateDialog(
                         modifier = Modifier.padding(top = 0.dp)
                     ) {
                         Text(
-                            text = "No volver a mostrar esta versión",
+                            text = tr("No volver a mostrar esta versión", "Skip this version"),
                             color = TextSecondary.copy(alpha = 0.75f),
                             fontSize = 11.sp
                         )

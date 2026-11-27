@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Zinko Stickers — Crea stickers para WhatsApp sin anuncios ni límites</title>
-  <meta name="description" content="Aplicación gratuita para Android sin publicidad. Convierte fotos, videos, GIFs y enlaces de TikTok, YouTube, Instagram, X y Facebook en stickers listos para WhatsApp.">
+  <meta id="meta-description" name="description" content="Aplicación gratuita para Android sin publicidad. Convierte fotos, videos, GIFs y enlaces de TikTok, YouTube, Instagram, X y Facebook en stickers listos para WhatsApp.">
   <meta property="og:title" content="Zinko Stickers para Android">
   <meta property="og:description" content="Crea stickers estáticos y animados para WhatsApp en segundos. Sin anuncios, gratis y con importación directa desde redes sociales.">
   <meta property="og:type" content="website">
@@ -22,14 +22,20 @@
         <span>Zinko Stickers</span>
       </a>
       <nav class="topbar__nav" aria-label="Navegación principal">
-        <a href="#ventajas" class="topbar__link">Ventajas</a>
-        <a href="#funciones" class="topbar__link">Funciones</a>
-        <a href="#instalar" class="topbar__link">Cómo instalar</a>
-        <a href="#novedades" class="topbar__link">Última versión</a>
+        <a href="#ventajas" class="topbar__link" data-i18n="nav_advantages">Ventajas</a>
+        <a href="#funciones" class="topbar__link" data-i18n="nav_features">Funciones</a>
+        <a href="#instalar" class="topbar__link" data-i18n="nav_install">Cómo instalar</a>
+        <a href="#novedades" class="topbar__link" data-i18n="nav_release">Última versión</a>
       </nav>
-      <a id="nav-download-btn" href="https://github.com/gabriel5znk/zinko-stickers/releases/latest/download/app-release.apk" class="btn-ghost" download="app-release.apk" rel="noopener noreferrer">
-        Descargar APK
-      </a>
+      <div class="topbar__actions">
+        <div class="lang-switch" role="group" aria-label="Idioma / Language">
+          <button type="button" class="lang-switch__btn is-active" data-lang="es">ES</button>
+          <button type="button" class="lang-switch__btn" data-lang="en">EN</button>
+        </div>
+        <a id="nav-download-btn" href="https://github.com/gabriel5znk/zinko-stickers/releases/latest/download/app-release.apk" class="btn-ghost" download="app-release.apk" rel="noopener noreferrer" data-i18n="nav_download">
+          Descargar APK
+        </a>
+      </div>
     </div>
   </header>
 
@@ -38,8 +44,8 @@
       <div class="hero__halo" aria-hidden="true"></div>
       <div class="container hero__grid">
         <div>
-          <h1 class="hero__title">Stickers para WhatsApp sin publicidad ni rechazos.</h1>
-          <p class="hero__subtitle">
+          <h1 class="hero__title" data-i18n="hero_title">Stickers para WhatsApp sin publicidad ni rechazos.</h1>
+          <p class="hero__subtitle" data-i18n="hero_subtitle">
             Convierte fotos, videos, GIFs o enlaces de tus redes favoritas en paquetes de stickers listos para WhatsApp. Rápido, privado y pensado para que funcione a la primera.
           </p>
           <div class="hero__actions">
@@ -51,14 +57,14 @@
               </svg>
               <span id="hero-download-label">Descargar Zinko Stickers (APK)</span>
             </a>
-            <a href="#instalar" class="btn-outlined">Cómo instalar en Android</a>
+            <a href="#instalar" class="btn-outlined" data-i18n="hero_how_to">Cómo instalar en Android</a>
           </div>
           <div class="hero__meta">
             <span id="release-version-meta">Última versión: cargando...</span>
             <span class="hero__meta-dot" aria-hidden="true"></span>
             <span id="release-size-meta">Archivo: app-release.apk</span>
             <span class="hero__meta-dot" aria-hidden="true"></span>
-            <span>Código abierto (MIT)</span>
+            <span data-i18n="hero_mit">Código abierto (MIT)</span>
           </div>
         </div>
 
@@ -75,25 +81,25 @@
               <img src="./assets/logo.png" alt="Zinko Stickers" class="mock-header__logo">
               <div>
                 <div class="mock-header__name">Zinko Stickers</div>
-                <div class="mock-header__sub">512x512 px • WebP transparente</div>
+                <div class="mock-header__sub" data-i18n="mock_sub">512x512 px • WebP transparente</div>
               </div>
             </div>
             <div class="mock-specs">
               <div class="mock-spec">
-                <span class="mock-spec__k">Estáticos</span>
-                <span class="mock-spec__v">&lt; 100 KB garantizado</span>
+                <span class="mock-spec__k" data-i18n="mock_static_k">Estáticos</span>
+                <span class="mock-spec__v" data-i18n="mock_static_v">&lt; 100 KB garantizado</span>
               </div>
               <div class="mock-spec">
-                <span class="mock-spec__k">Animados</span>
-                <span class="mock-spec__v">Hasta 9.6s • &lt; 500 KB</span>
+                <span class="mock-spec__k" data-i18n="mock_anim_k">Animados</span>
+                <span class="mock-spec__v" data-i18n="mock_anim_v">Hasta 9.6s • &lt; 500 KB</span>
               </div>
               <div class="mock-spec">
-                <span class="mock-spec__k">Velocidad</span>
-                <span class="mock-spec__v">0.5x a 3.0x en vivo</span>
+                <span class="mock-spec__k" data-i18n="mock_speed_k">Velocidad</span>
+                <span class="mock-spec__v" data-i18n="mock_speed_v">0.5x a 3.0x en vivo</span>
               </div>
               <div class="mock-spec">
-                <span class="mock-spec__k">Respaldo</span>
-                <span class="mock-spec__v">Exportación .zip</span>
+                <span class="mock-spec__k" data-i18n="mock_backup_k">Respaldo</span>
+                <span class="mock-spec__v" data-i18n="mock_backup_v">Exportación .zip</span>
               </div>
             </div>
             <div class="mock-sources">
@@ -102,7 +108,7 @@
               <span class="source-pill">Instagram</span>
               <span class="source-pill">Twitter / X</span>
               <span class="source-pill">Facebook</span>
-              <span class="source-pill">Galería</span>
+              <span class="source-pill" data-i18n="mock_gallery">Galería</span>
             </div>
           </div>
         </aside>
@@ -112,8 +118,8 @@
     <section id="ventajas" class="section">
       <div class="container">
         <div class="section__header">
-          <h2 class="section__title">Diseñada para ahorrar tiempo, sin trampas.</h2>
-          <p class="section__desc">
+          <h2 class="section__title" data-i18n="adv_title">Diseñada para ahorrar tiempo, sin trampas.</h2>
+          <p class="section__desc" data-i18n="adv_desc">
             Muchas apps de stickers están llenas de anuncios invasivos, marcas de agua o fallan al exportar a WhatsApp. Zinko Stickers resuelve todo en local.
           </p>
         </div>
@@ -125,8 +131,8 @@
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
               </svg>
             </div>
-            <h3 class="glass-card__title">0 anuncios y 100% privada</h3>
-            <p class="glass-card__body">
+            <h3 class="glass-card__title" data-i18n="adv1_title">0 anuncios y 100% privada</h3>
+            <p class="glass-card__body" data-i18n="adv1_body">
               Sin pantallas publicitarias, sin cuentas obligatorias y sin subir tus fotos personales a servidores externos. Todo se procesa en tu teléfono.
             </p>
           </article>
@@ -138,8 +144,8 @@
                 <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
               </svg>
             </div>
-            <h3 class="glass-card__title">Importación directa desde redes</h3>
-            <p class="glass-card__body">
+            <h3 class="glass-card__title" data-i18n="adv2_title">Importación directa desde redes</h3>
+            <p class="glass-card__body" data-i18n="adv2_body">
               Comparte un enlace desde YouTube, TikTok, Instagram, Twitter/X o Facebook directo hacia Zinko Stickers y convierte videos o fotos en segundos.
             </p>
           </article>
@@ -150,8 +156,8 @@
                 <polygon points="5 3 19 12 5 21 5 3"/>
               </svg>
             </div>
-            <h3 class="glass-card__title">Animados fluidos hasta 9.6s</h3>
-            <p class="glass-card__body">
+            <h3 class="glass-card__title" data-i18n="adv3_title">Animados fluidos hasta 9.6s</h3>
+            <p class="glass-card__body" data-i18n="adv3_body">
               Codificación nativa por hardware que evita congelamientos y ajusta la compresión automáticamente para cumplir el límite estricto de WhatsApp.
             </p>
           </article>
@@ -162,28 +168,28 @@
     <section id="funciones" class="section section--band">
       <div class="container">
         <div class="section__header">
-          <h2 class="section__title">Control total cuando lo quieres, automático cuando no.</h2>
-          <p class="section__desc">
+          <h2 class="section__title" data-i18n="feat_title">Control total cuando lo quieres, automático cuando no.</h2>
+          <p class="section__desc" data-i18n="feat_desc">
             Explora las herramientas pensadas tanto para crear un sticker en 10 segundos como para personalizar cada detalle.
           </p>
         </div>
 
         <div class="tabs-row" role="tablist" aria-label="Categorías de funciones">
-          <button type="button" class="pill-tab is-active" data-tab="edicion" role="tab" aria-selected="true">Edición y Recorte</button>
-          <button type="button" class="pill-tab" data-tab="animados" role="tab" aria-selected="false">Video y Velocidad</button>
-          <button type="button" class="pill-tab" data-tab="packs" role="tab" aria-selected="false">Packs y WhatsApp</button>
+          <button type="button" class="pill-tab is-active" data-tab="edicion" role="tab" aria-selected="true" data-i18n="tab_edit">Edición y Recorte</button>
+          <button type="button" class="pill-tab" data-tab="animados" role="tab" aria-selected="false" data-i18n="tab_video">Video y Velocidad</button>
+          <button type="button" class="pill-tab" data-tab="packs" role="tab" aria-selected="false" data-i18n="tab_packs">Packs y WhatsApp</button>
         </div>
 
         <div id="tab-edicion" class="tab-panel is-active" role="tabpanel">
           <article class="glass-card">
-            <h3 class="glass-card__title">Recorte inteligente, zoom y ejes X / Y</h3>
-            <p class="glass-card__body">
+            <h3 class="glass-card__title" data-i18n="feat_e1_title">Recorte inteligente, zoom y ejes X / Y</h3>
+            <p class="glass-card__body" data-i18n="feat_e1_body">
               Ajusta automáticamente los bordes transparentes al ancho o alto, o cambia al modo de recorte exacto en X e Y para quitar márgenes no deseados sin deformar el sticker.
             </p>
           </article>
           <article class="glass-card">
-            <h3 class="glass-card__title">Eliminación rápida de fondo</h3>
-            <p class="glass-card__body">
+            <h3 class="glass-card__title" data-i18n="feat_e2_title">Eliminación rápida de fondo</h3>
+            <p class="glass-card__body" data-i18n="feat_e2_body">
               Activa opcionalmente el removedor de fondo con control de tolerancia para limpiar fondos uniformes al instante y previsualizar la transparencia antes de guardar.
             </p>
           </article>
@@ -191,14 +197,14 @@
 
         <div id="tab-animados" class="tab-panel" role="tabpanel">
           <article class="glass-card">
-            <h3 class="glass-card__title">Velocidad de 0.5x a 3.0x con vista previa en vivo</h3>
-            <p class="glass-card__body">
+            <h3 class="glass-card__title" data-i18n="feat_v1_title">Velocidad de 0.5x a 3.0x con vista previa en vivo</h3>
+            <p class="glass-card__body" data-i18n="feat_v1_body">
               Usa el deslizador o botones rápidos para ralentizar o acelerar tus stickers animados y mira exactamente cuántos segundos captura del video original antes de guardar.
             </p>
           </article>
           <article class="glass-card">
-            <h3 class="glass-card__title">Duración personalizada por paquete</h3>
-            <p class="glass-card__body">
+            <h3 class="glass-card__title" data-i18n="feat_v2_title">Duración personalizada por paquete</h3>
+            <p class="glass-card__body" data-i18n="feat_v2_body">
               Configura un límite máximo menor a 9.6s al crear un paquete animado, o ajusta la duración individual de cada sticker respetando siempre las reglas de WhatsApp.
             </p>
           </article>
@@ -206,14 +212,14 @@
 
         <div id="tab-packs" class="tab-panel" role="tabpanel">
           <article class="glass-card">
-            <h3 class="glass-card__title">Exporta incluso con 1 o 2 stickers</h3>
-            <p class="glass-card__body">
+            <h3 class="glass-card__title" data-i18n="feat_p1_title">Exporta incluso con 1 o 2 stickers</h3>
+            <p class="glass-card__body" data-i18n="feat_p1_body">
               Si aún no completas 3 stickers, Zinko genera rellenos transparentes temporales automáticamente para que puedas usar tu paquete en WhatsApp de inmediato y actualizarlo después.
             </p>
           </article>
           <article class="glass-card">
-            <h3 class="glass-card__title">Respaldos .zip y gestión en lote</h3>
-            <p class="glass-card__body">
+            <h3 class="glass-card__title" data-i18n="feat_p2_title">Respaldos .zip y gestión en lote</h3>
+            <p class="glass-card__body" data-i18n="feat_p2_body">
               Mueve stickers entre paquetes, personaliza el ícono de bandeja, ordena o busca tus colecciones, y guarda copias de seguridad portables en un archivo comprimido.
             </p>
           </article>
@@ -224,8 +230,8 @@
     <section id="instalar" class="section">
       <div class="container">
         <div class="section__header">
-          <h2 class="section__title">Cómo instalarla en tu Android en 3 pasos.</h2>
-          <p class="section__desc">
+          <h2 class="section__title" data-i18n="inst_title">Cómo instalarla en tu Android en 3 pasos.</h2>
+          <p class="section__desc" data-i18n="inst_desc">
             Al descargarse directamente desde GitHub Releases, Android te pedirá confirmar la instalación una sola vez.
           </p>
         </div>
@@ -233,22 +239,22 @@
         <div class="install-grid">
           <article class="glass-card">
             <span class="step-num">1</span>
-            <h3 class="glass-card__title">Descarga el archivo APK</h3>
-            <p class="glass-card__body">
-              Pulsa el botón verde de descarga arriba para bajar el archivo <span style="font-family: var(--font-mono); color: var(--color-snow);">app-release.apk</span> más reciente en tu dispositivo.
+            <h3 class="glass-card__title" data-i18n="inst_s1_title">Descarga el archivo APK</h3>
+            <p class="glass-card__body" data-i18n="inst_s1_body">
+              Pulsa el botón verde de descarga arriba para bajar el archivo app-release.apk más reciente en tu dispositivo.
             </p>
           </article>
           <article class="glass-card">
             <span class="step-num">2</span>
-            <h3 class="glass-card__title">Abre el archivo descargado</h3>
-            <p class="glass-card__body">
+            <h3 class="glass-card__title" data-i18n="inst_s2_title">Abre el archivo descargado</h3>
+            <p class="glass-card__body" data-i18n="inst_s2_body">
               Toca la notificación de descarga o ábrelo desde tu carpeta de Descargas. Si Android lo solicita, habilita el permiso para instalar aplicaciones desde tu navegador.
             </p>
           </article>
           <article class="glass-card">
             <span class="step-num">3</span>
-            <h3 class="glass-card__title">Instala y actualiza desde la app</h3>
-            <p class="glass-card__body">
+            <h3 class="glass-card__title" data-i18n="inst_s3_title">Instala y actualiza desde la app</h3>
+            <p class="glass-card__body" data-i18n="inst_s3_body">
               Acepta la instalación en tu teléfono (si aparece el aviso de Play Protect, mira la aclaración justo debajo). Las futuras actualizaciones te avisarán dentro de la app.
             </p>
           </article>
@@ -256,14 +262,14 @@
 
         <aside class="notice-box" aria-label="Aclaración sobre Google Play Protect">
           <div class="notice-box__header">
-            <h3 class="notice-box__title">¿Por qué aparece el aviso de Google Play Protect?</h3>
+            <h3 class="notice-box__title" data-i18n="pp_title">¿Por qué aparece el aviso de Google Play Protect?</h3>
           </div>
           <p class="notice-box__body">
-            Aunque Zinko Stickers es segura y su código es público, Google aplica cada vez más restricciones y alertas preventivas a las aplicaciones gratuitas distribuidas fuera de Play Store. Puedes leer más sobre estas restricciones en <a href="https://keepandroidopen.org/es/" target="_blank" rel="noopener noreferrer">keepandroidopen.org/es</a>.
+            <span data-i18n="pp_body">Aunque Zinko Stickers es segura y su código es público, Google aplica cada vez más restricciones y alertas preventivas a las aplicaciones gratuitas distribuidas fuera de Play Store. Puedes leer más sobre estas restricciones en</span> <a href="https://keepandroidopen.org/es/" id="keep-android-open-link" target="_blank" rel="noopener noreferrer">keepandroidopen.org/es</a>.
           </p>
           <ol class="notice-box__steps">
-            <li>Si aparece la pantalla <strong>"Se bloqueó app dañina"</strong>, pulsa en <strong>"Más detalles"</strong> (en lugar de "Entendido").</li>
-            <li>Dentro de los detalles se desplegará la opción <strong>"Instalar de todas formas"</strong>: púlsala para completar la instalación. (El texto exacto puede variar levemente según el teléfono).</li>
+            <li data-i18n="pp_step1">Si aparece la pantalla "Se bloqueó app dañina", pulsa en "Más detalles" (en lugar de "Entendido").</li>
+            <li data-i18n="pp_step2">Dentro de los detalles se desplegará la opción "Instalar de todas formas": púlsala para completar la instalación. (El texto exacto puede variar levemente según el teléfono).</li>
           </ol>
         </aside>
 
@@ -272,12 +278,12 @@
             <div>
               <h3 class="glass-card__title" style="margin: 0;" id="release-title">Última versión disponible en GitHub</h3>
             </div>
-            <a id="release-github-link" href="https://github.com/gabriel5znk/zinko-stickers/releases/latest" class="btn-outlined" target="_blank" rel="noopener noreferrer">
+            <a id="release-github-link" href="https://github.com/gabriel5znk/zinko-stickers/releases/latest" class="btn-outlined" target="_blank" rel="noopener noreferrer" data-i18n="release_btn">
               Ver release en GitHub
             </a>
           </div>
           <ul id="release-notes-list" class="release-notes-list">
-            <li>Cargando notas de la última versión desde GitHub Releases...</li>
+            <li data-i18n="release_loading">Cargando notas de la última versión desde GitHub Releases...</li>
           </ul>
         </div>
       </div>
@@ -286,11 +292,11 @@
     <section class="section">
       <div class="container">
         <div class="cta-band">
-          <h2 class="cta-band__title">Empieza a crear tus stickers hoy mismo.</h2>
-          <p class="cta-band__desc">
+          <h2 class="cta-band__title" data-i18n="cta_title">Empieza a crear tus stickers hoy mismo.</h2>
+          <p class="cta-band__desc" data-i18n="cta_desc">
             Gratis, sin publicidad y compatible con WhatsApp y WhatsApp Business en Android 8.0 o superior.
           </p>
-          <a id="bottom-download-btn" href="https://github.com/gabriel5znk/zinko-stickers/releases/latest/download/app-release.apk" class="btn-primary btn-primary--lg" download="app-release.apk" rel="noopener noreferrer">
+          <a id="bottom-download-btn" href="https://github.com/gabriel5znk/zinko-stickers/releases/latest/download/app-release.apk" class="btn-primary btn-primary--lg" download="app-release.apk" rel="noopener noreferrer" data-i18n="cta_btn">
             Descargar última versión (APK)
           </a>
         </div>
@@ -306,37 +312,37 @@
             <img src="./assets/logo.png" alt="Logo Zinko Stickers" class="brand__logo">
             <span>Zinko Stickers</span>
           </div>
-          <p style="margin: 0; font-size: 14px; color: var(--color-pearl); max-width: 300px;">
+          <p style="margin: 0; font-size: 14px; color: var(--color-pearl); max-width: 300px;" data-i18n="footer_desc">
             Aplicación nativa Android en Kotlin y Jetpack Compose para crear y exportar stickers a WhatsApp.
           </p>
         </div>
         <div>
-          <h3 class="footer__col-title">Descarga</h3>
+          <h3 class="footer__col-title" data-i18n="footer_col_dl">Descarga</h3>
           <ul class="footer__links">
-            <li><a id="footer-download-link" href="https://github.com/gabriel5znk/zinko-stickers/releases/latest/download/app-release.apk" download="app-release.apk" rel="noopener noreferrer">Último APK</a></li>
-            <li><a href="https://github.com/gabriel5znk/zinko-stickers/releases" target="_blank" rel="noopener noreferrer">Todas las versiones</a></li>
-            <li><a href="#instalar">Guía de instalación</a></li>
+            <li><a id="footer-download-link" href="https://github.com/gabriel5znk/zinko-stickers/releases/latest/download/app-release.apk" download="app-release.apk" rel="noopener noreferrer" data-i18n="footer_latest_apk">Último APK</a></li>
+            <li><a href="https://github.com/gabriel5znk/zinko-stickers/releases" target="_blank" rel="noopener noreferrer" data-i18n="footer_all_releases">Todas las versiones</a></li>
+            <li><a href="#instalar" data-i18n="footer_install_guide">Guía de instalación</a></li>
           </ul>
         </div>
         <div>
-          <h3 class="footer__col-title">Proyecto</h3>
+          <h3 class="footer__col-title" data-i18n="footer_col_proj">Proyecto</h3>
           <ul class="footer__links">
-            <li><a href="https://github.com/gabriel5znk/zinko-stickers" target="_blank" rel="noopener noreferrer">Repositorio en GitHub</a></li>
-            <li><a href="https://github.com/gabriel5znk/zinko-stickers/issues" target="_blank" rel="noopener noreferrer">Reportar un problema</a></li>
-            <li><a href="https://github.com/gabriel5znk/zinko-stickers/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Licencia MIT</a></li>
+            <li><a href="https://github.com/gabriel5znk/zinko-stickers" target="_blank" rel="noopener noreferrer" data-i18n="footer_repo">Repositorio en GitHub</a></li>
+            <li><a href="https://github.com/gabriel5znk/zinko-stickers/issues" target="_blank" rel="noopener noreferrer" data-i18n="footer_issues">Reportar un problema</a></li>
+            <li><a href="https://github.com/gabriel5znk/zinko-stickers/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="footer_license">Licencia MIT</a></li>
           </ul>
         </div>
         <div>
-          <h3 class="footer__col-title">Requisitos</h3>
+          <h3 class="footer__col-title" data-i18n="footer_col_req">Requisitos</h3>
           <ul class="footer__links">
-            <li><span>Android 8.0 (API 26) o superior</span></li>
-            <li><span>WhatsApp o WhatsApp Business</span></li>
+            <li><span data-i18n="footer_req1">Android 8.0 (API 26) o superior</span></li>
+            <li><span data-i18n="footer_req2">WhatsApp o WhatsApp Business</span></li>
           </ul>
         </div>
       </div>
       <div class="footer__bottom">
-        <span>Zinko Stickers — Código abierto bajo licencia MIT.</span>
-        <span>Proyecto independiente no afiliado con WhatsApp LLC ni Meta Platforms.</span>
+        <span data-i18n="footer_copy">Zinko Stickers — Código abierto bajo licencia MIT.</span>
+        <span data-i18n="footer_disclaimer">Proyecto independiente no afiliado con WhatsApp LLC ni Meta Platforms.</span>
       </div>
     </div>
   </footer>

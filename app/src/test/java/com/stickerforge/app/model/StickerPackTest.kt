@@ -1,6 +1,7 @@
 package com.stickerforge.app.model
 
 import android.net.Uri
+import com.stickerforge.app.util.AppLocale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -65,14 +66,23 @@ class StickerPackTest {
     @Test
     fun testAnimatedPackType() {
         val staticPack = StickerPack(isAnimated = false)
-        assertFalse(staticPack.isAnimated)
-        assertEquals("Estatico", staticPack.typeLabel)
-        assertEquals("Zinko Stickers", staticPack.publisher)
-
         val animatedPack = StickerPack(isAnimated = true)
+        assertFalse(staticPack.isAnimated)
         assertTrue(animatedPack.isAnimated)
-        assertEquals("Animado", animatedPack.typeLabel)
+        assertEquals("Zinko Stickers", staticPack.publisher)
         assertEquals("Zinko Stickers", animatedPack.publisher)
+
+        try {
+            AppLocale.updateLanguage(AppLanguage.SPANISH)
+            assertEquals("Estatico", staticPack.typeLabel)
+            assertEquals("Animado", animatedPack.typeLabel)
+
+            AppLocale.updateLanguage(AppLanguage.ENGLISH)
+            assertEquals("Static", staticPack.typeLabel)
+            assertEquals("Animated", animatedPack.typeLabel)
+        } finally {
+            AppLocale.updateLanguage(AppLanguage.AUTO)
+        }
     }
 
     @Test

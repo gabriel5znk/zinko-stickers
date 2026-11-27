@@ -100,6 +100,7 @@ import com.stickerforge.app.ui.components.CropGuideGrid
 import com.stickerforge.app.ui.components.TransparencyGrid
 import com.stickerforge.app.ui.components.VideoSpeedConfigDialog
 import com.stickerforge.app.ui.components.formatSummary
+import com.stickerforge.app.util.tr
 import com.stickerforge.app.ui.theme.CardDark
 import com.stickerforge.app.ui.theme.EmeraldLight
 import com.stickerforge.app.ui.theme.EmeraldPrimary
@@ -295,7 +296,7 @@ fun CropScreen(
 
     if (showSpeedDialog) {
         VideoSpeedConfigDialog(
-            packName = stickerItem.name.ifBlank { "Sticker animado" },
+            packName = stickerItem.name.ifBlank { tr("Sticker animado", "Animated sticker") },
             packMaxDurationMs = packMaxDurationMs,
             initialConfig = speedConfig,
             previewFrames = animatedPreviewFrames,
@@ -314,7 +315,7 @@ fun CropScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Ajustar Sticker (512x512)",
+                        text = tr("Ajustar Sticker (512x512)", "Adjust Sticker (512x512)"),
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -326,7 +327,7 @@ fun CropScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver",
+                            contentDescription = tr("Volver", "Back"),
                             tint = TextPrimary
                         )
                     }
@@ -346,9 +347,9 @@ fun CropScreen(
         ) {
             Text(
                 text = if (isRectCropMode) {
-                    "Arrastra los bordes del recuadro para recortar exactamente en X e Y. Se centrara proporcionalmente."
+                    tr("Arrastra los bordes del recuadro para recortar exactamente en X e Y. Se centrara proporcionalmente.", "Drag the box edges to crop precisely on X and Y. It will center proportionally.")
                 } else {
-                    "Puedes desplazar, hacer zoom o rotar. Los bordes transparentes se mantendran en el sticker final."
+                    tr("Puedes desplazar, hacer zoom o rotar. Los bordes transparentes se mantendran en el sticker final.", "You can pan, zoom, or rotate. Transparent edges stay in the final sticker.")
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
@@ -373,7 +374,7 @@ fun CropScreen(
                             modifier = Modifier.size(16.dp)
                         )
                     },
-                    label = { Text("Mover / Zoom", fontSize = 12.sp) },
+                    label = { Text(tr("Mover / Zoom", "Pan / Zoom"), fontSize = 12.sp) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = EmeraldPrimary.copy(alpha = 0.2f),
                         selectedLabelColor = EmeraldPrimary
@@ -389,7 +390,7 @@ fun CropScreen(
                             modifier = Modifier.size(16.dp)
                         )
                     },
-                    label = { Text("Recorte exacto X / Y", fontSize = 12.sp) },
+                    label = { Text(tr("Recorte exacto X / Y", "Exact X / Y Crop"), fontSize = 12.sp) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = EmeraldPrimary.copy(alpha = 0.2f),
                         selectedLabelColor = EmeraldPrimary
@@ -454,7 +455,7 @@ fun CropScreen(
                     if (!stickerItem.isAnimated && activePreviewBmp != null) {
                         Image(
                             bitmap = activePreviewBmp.asImageBitmap(),
-                            contentDescription = "Recorte de sticker",
+                            contentDescription = tr("Recorte de sticker", "Sticker crop"),
                             contentScale = ContentScale.Fit,
                             modifier = transformModifier
                         )
@@ -466,7 +467,7 @@ fun CropScreen(
                         if (frameBmp != null && !frameBmp.isRecycled) {
                             Image(
                                 bitmap = frameBmp.asImageBitmap(),
-                                contentDescription = "Vista previa animada en tiempo real",
+                                contentDescription = tr("Vista previa animada en tiempo real", "Real-time animated preview"),
                                 contentScale = ContentScale.Fit,
                                 modifier = transformModifier
                             )
@@ -500,7 +501,7 @@ fun CropScreen(
                                 )
                                 .crossfade(true)
                                 .build(),
-                            contentDescription = "Recorte de sticker",
+                            contentDescription = tr("Recorte de sticker", "Sticker crop"),
                             contentScale = ContentScale.Fit,
                             modifier = transformModifier
                         )
@@ -644,7 +645,7 @@ fun CropScreen(
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
                         Text(
-                            text = "Recorte fino por eje (X: ${((cropRight - cropLeft) * 100).toInt()}% • Y: ${((cropBottom - cropTop) * 100).toInt()}%)",
+                            text = tr("Recorte fino por eje (X: ${((cropRight - cropLeft) * 100).toInt()}% • Y: ${((cropBottom - cropTop) * 100).toInt()}%)", "Fine axis crop (X: ${((cropRight - cropLeft) * 100).toInt()}% • Y: ${((cropBottom - cropTop) * 100).toInt()}%)"),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = TextPrimary
@@ -655,7 +656,7 @@ fun CropScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Izquierda (X)", fontSize = 10.sp, color = TextSecondary)
+                                Text(tr("Izquierda (X)", "Left (X)"), fontSize = 10.sp, color = TextSecondary)
                                 Slider(
                                     value = cropLeft,
                                     onValueChange = { cropLeft = it.coerceIn(0f, cropRight - 0.12f) },
@@ -664,7 +665,7 @@ fun CropScreen(
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Derecha (X)", fontSize = 10.sp, color = TextSecondary)
+                                Text(tr("Derecha (X)", "Right (X)"), fontSize = 10.sp, color = TextSecondary)
                                 Slider(
                                     value = cropRight,
                                     onValueChange = { cropRight = it.coerceIn(cropLeft + 0.12f, 1f) },
@@ -678,7 +679,7 @@ fun CropScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Arriba (Y)", fontSize = 10.sp, color = TextSecondary)
+                                Text(tr("Arriba (Y)", "Top (Y)"), fontSize = 10.sp, color = TextSecondary)
                                 Slider(
                                     value = cropTop,
                                     onValueChange = { cropTop = it.coerceIn(0f, cropBottom - 0.12f) },
@@ -687,7 +688,7 @@ fun CropScreen(
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Abajo (Y)", fontSize = 10.sp, color = TextSecondary)
+                                Text(tr("Abajo (Y)", "Bottom (Y)"), fontSize = 10.sp, color = TextSecondary)
                                 Slider(
                                     value = cropBottom,
                                     onValueChange = { cropBottom = it.coerceIn(cropTop + 0.12f, 1f) },
@@ -764,9 +765,9 @@ fun CropScreen(
                 )
             ) {
                 val (icon, buttonText) = when (autoFitMode) {
-                    CropAutoFitMode.NONE -> Pair(Icons.Default.AspectRatio, "Ajustar Completo (Bordes Transparentes)")
-                    CropAutoFitMode.FIT_WIDTH -> Pair(Icons.Default.SwapHoriz, "Ajustar a lo Ancho (Sin margenes laterales)")
-                    CropAutoFitMode.FIT_HEIGHT -> Pair(Icons.Default.SwapVert, "Ajustar a lo Alto (Sin margenes verticales)")
+                    CropAutoFitMode.NONE -> Pair(Icons.Default.AspectRatio, tr("Ajustar Completo (Bordes Transparentes)", "Fit Inside (Transparent Borders)"))
+                    CropAutoFitMode.FIT_WIDTH -> Pair(Icons.Default.SwapHoriz, tr("Ajustar a lo Ancho (Sin margenes laterales)", "Fit Width (No side margins)"))
+                    CropAutoFitMode.FIT_HEIGHT -> Pair(Icons.Default.SwapVert, tr("Ajustar a lo Alto (Sin margenes verticales)", "Fit Height (No top/bottom margins)"))
                 }
                 Icon(
                     imageVector = icon,
@@ -799,7 +800,7 @@ fun CropScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.RotateRight,
-                        contentDescription = "Rotar 90 grados",
+                        contentDescription = tr("Rotar 90 grados", "Rotate 90 degrees"),
                         tint = TextPrimary
                     )
                 }
@@ -812,7 +813,7 @@ fun CropScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.ZoomIn,
-                        contentDescription = "Aumentar zoom",
+                        contentDescription = tr("Aumentar zoom", "Zoom in"),
                         tint = TextPrimary
                     )
                 }
@@ -834,7 +835,7 @@ fun CropScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
-                        contentDescription = "Restablecer posicion",
+                        contentDescription = tr("Restablecer posicion", "Reset position"),
                         tint = TextPrimary
                     )
                 }
@@ -857,7 +858,7 @@ fun CropScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Ajustes de velocidad",
+                            text = tr("Ajustes de velocidad", "Speed settings"),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = TextPrimary
@@ -896,13 +897,13 @@ fun CropScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column {
                                     Text(
-                                        text = "Quitar fondo (rapido)",
+                                        text = tr("Quitar fondo (rapido)", "Remove background (fast)"),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = TextPrimary
                                     )
                                     Text(
-                                        text = "Elimina el color del borde exterior",
+                                        text = tr("Elimina el color del borde exterior", "Removes the outer border color"),
                                         fontSize = 11.sp,
                                         color = TextSecondary
                                     )
@@ -921,7 +922,7 @@ fun CropScreen(
                         if (removeBackground) {
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Tolerancia de color: $bgTolerance",
+                                text = tr("Tolerancia de color: $bgTolerance", "Color tolerance: $bgTolerance"),
                                 fontSize = 11.sp,
                                 color = TextSecondary
                             )
@@ -977,7 +978,7 @@ fun CropScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Guardando cambios...",
+                        text = tr("Guardando cambios...", "Saving changes..."),
                         fontWeight = FontWeight.Bold,
                         color = SurfaceDark
                     )
@@ -989,7 +990,7 @@ fun CropScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Guardar Sticker (512x512 WebP)",
+                        text = tr("Guardar Sticker (512x512 WebP)", "Save Sticker (512x512 WebP)"),
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
                         color = SurfaceDark
@@ -1007,7 +1008,7 @@ fun CropScreen(
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                Text(text = "Cancelar", color = TextPrimary)
+                Text(text = tr("Cancelar", "Cancel"), color = TextPrimary)
             }
         }
     }

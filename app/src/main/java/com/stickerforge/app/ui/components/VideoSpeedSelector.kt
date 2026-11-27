@@ -57,6 +57,7 @@ import com.stickerforge.app.ui.theme.EmeraldPrimary
 import com.stickerforge.app.ui.theme.SurfaceDark
 import com.stickerforge.app.ui.theme.TextPrimary
 import com.stickerforge.app.ui.theme.TextSecondary
+import com.stickerforge.app.util.tr
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -84,7 +85,7 @@ fun VideoSpeedSelectorContent(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "Modo de velocidad:",
+            text = tr("Modo de velocidad:", "Speed mode:"),
             fontWeight = FontWeight.SemiBold,
             color = TextPrimary,
             fontSize = 12.sp
@@ -100,7 +101,7 @@ fun VideoSpeedSelectorContent(
                     onDurationModeChange(VideoDurationMode.TRUNCATE_AT_MAX)
                     onCustomSpeedChange(1.0f)
                 },
-                label = { Text("Normal 1.0x", fontSize = 11.sp) },
+                label = { Text(tr("Normal 1.0x", "Normal 1.0x"), fontSize = 11.sp) },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = EmeraldPrimary.copy(alpha = 0.2f),
                     selectedLabelColor = EmeraldPrimary
@@ -109,7 +110,7 @@ fun VideoSpeedSelectorContent(
             FilterChip(
                 selected = durationMode == VideoDurationMode.FIT_FULL_VIDEO,
                 onClick = { onDurationModeChange(VideoDurationMode.FIT_FULL_VIDEO) },
-                label = { Text("Completo (hasta 3x)", fontSize = 11.sp) },
+                label = { Text(tr("Completo (hasta 3x)", "Full video (up to 3x)"), fontSize = 11.sp) },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = EmeraldPrimary.copy(alpha = 0.2f),
                     selectedLabelColor = EmeraldPrimary
@@ -119,7 +120,10 @@ fun VideoSpeedSelectorContent(
 
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Velocidad exacta (0.5x - 3.0x): ${String.format(Locale.US, "%.2fx", clampedSpeed)}",
+            text = tr(
+                "Velocidad exacta (0.5x - 3.0x): ${String.format(Locale.US, "%.2fx", clampedSpeed)}",
+                "Exact speed (0.5x - 3.0x): ${String.format(Locale.US, "%.2fx", clampedSpeed)}"
+            ),
             fontWeight = FontWeight.SemiBold,
             color = if (durationMode == VideoDurationMode.CUSTOM_SPEED) EmeraldLight else TextPrimary,
             fontSize = 12.sp
@@ -169,7 +173,10 @@ fun VideoSpeedSelectorContent(
 
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Duracion maxima del sticker resultante: ${String.format(Locale.US, "%.1fs", clampedTargetSec)} (tope pack: ${String.format(Locale.US, "%.1fs", maxSec)})",
+            text = tr(
+                "Duracion maxima del sticker resultante: ${String.format(Locale.US, "%.1fs", clampedTargetSec)} (tope pack: ${String.format(Locale.US, "%.1fs", maxSec)})",
+                "Resulting sticker max duration: ${String.format(Locale.US, "%.1fs", clampedTargetSec)} (pack cap: ${String.format(Locale.US, "%.1fs", maxSec)})"
+            ),
             fontWeight = FontWeight.SemiBold,
             color = TextPrimary,
             fontSize = 12.sp
@@ -197,13 +204,28 @@ fun VideoSpeedSelectorContent(
             Column(modifier = Modifier.padding(10.dp)) {
                 val conversionText = when (durationMode) {
                     VideoDurationMode.TRUNCATE_AT_MAX ->
-                        "Sticker resultante: hasta ${String.format(Locale.US, "%.1fs", clampedTargetSec)} a 1.0x -> captura hasta ${String.format(Locale.US, "%.1fs", clampedTargetSec)} del video/GIF original."
+                        tr(
+                            "Sticker resultante: hasta ${String.format(Locale.US, "%.1fs", clampedTargetSec)} a 1.0x -> captura hasta ${String.format(Locale.US, "%.1fs", clampedTargetSec)} del video/GIF original.",
+                            "Resulting sticker: up to ${String.format(Locale.US, "%.1fs", clampedTargetSec)} at 1.0x -> captures up to ${String.format(Locale.US, "%.1fs", clampedTargetSec)} of the source video/GIF."
+                        )
                     VideoDurationMode.CUSTOM_SPEED -> {
-                        val paceLabel = if (clampedSpeed < 1.0f) "camara lenta" else if (clampedSpeed > 1.0f) "acelerado" else "velocidad normal"
-                        "Sticker resultante: hasta ${String.format(Locale.US, "%.1fs", clampedTargetSec)} a ${String.format(Locale.US, "%.2fx", clampedSpeed)} ($paceLabel) -> captura hasta ${String.format(Locale.US, "%.1fs", sourceSec)} del original."
+                        val paceLabel = if (clampedSpeed < 1.0f) {
+                            tr("camara lenta", "slow motion")
+                        } else if (clampedSpeed > 1.0f) {
+                            tr("acelerado", "sped up")
+                        } else {
+                            tr("velocidad normal", "normal speed")
+                        }
+                        tr(
+                            "Sticker resultante: hasta ${String.format(Locale.US, "%.1fs", clampedTargetSec)} a ${String.format(Locale.US, "%.2fx", clampedSpeed)} ($paceLabel) -> captura hasta ${String.format(Locale.US, "%.1fs", sourceSec)} del original.",
+                            "Resulting sticker: up to ${String.format(Locale.US, "%.1fs", clampedTargetSec)} at ${String.format(Locale.US, "%.2fx", clampedSpeed)} ($paceLabel) -> captures up to ${String.format(Locale.US, "%.1fs", sourceSec)} of source."
+                        )
                     }
                     VideoDurationMode.FIT_FULL_VIDEO ->
-                        "Sticker resultante: hasta ${String.format(Locale.US, "%.1fs", clampedTargetSec)} (acelera hasta 3.0x segun largo) -> captura hasta ${String.format(Locale.US, "%.1fs", sourceSec)} del original."
+                        tr(
+                            "Sticker resultante: hasta ${String.format(Locale.US, "%.1fs", clampedTargetSec)} (acelera hasta 3.0x segun largo) -> captura hasta ${String.format(Locale.US, "%.1fs", sourceSec)} del original.",
+                            "Resulting sticker: up to ${String.format(Locale.US, "%.1fs", clampedTargetSec)} (speeds up to 3.0x by length) -> captures up to ${String.format(Locale.US, "%.1fs", sourceSec)} of source."
+                        )
                 }
                 Text(
                     text = conversionText,
@@ -275,7 +297,7 @@ fun VideoSpeedConfigDialog(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Ajustes de velocidad",
+                    text = tr("Ajustes de velocidad", "Speed settings"),
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary,
                     fontSize = 18.sp
@@ -319,19 +341,25 @@ fun VideoSpeedConfigDialog(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Vista previa en vivo",
+                                text = tr("Vista previa en vivo", "Live preview"),
                                 fontWeight = FontWeight.Bold,
                                 color = EmeraldLight,
                                 fontSize = 12.sp
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Duracion real: ${String.format(Locale.US, "%.1fs", totalPreviewSec)} (${playbackPlan.frameIndices.size} cuadros)",
+                                text = tr(
+                                    "Duracion real: ${String.format(Locale.US, "%.1fs", totalPreviewSec)} (${playbackPlan.frameIndices.size} cuadros)",
+                                    "Actual duration: ${String.format(Locale.US, "%.1fs", totalPreviewSec)} (${playbackPlan.frameIndices.size} frames)"
+                                ),
                                 color = TextPrimary,
                                 fontSize = 11.sp
                             )
                             Text(
-                                text = "Cadencia: ${playbackPlan.frameDurationMs} ms/cuadro",
+                                text = tr(
+                                    "Cadencia: ${playbackPlan.frameDurationMs} ms/cuadro",
+                                    "Frame rate: ${playbackPlan.frameDurationMs} ms/frame"
+                                ),
                                 color = TextSecondary,
                                 fontSize = 11.sp
                             )
@@ -340,7 +368,7 @@ fun VideoSpeedConfigDialog(
                     Spacer(modifier = Modifier.height(10.dp))
                 } else {
                     Text(
-                        text = "Paquete: $packName",
+                        text = tr("Paquete: $packName", "Pack: $packName"),
                         fontSize = 12.sp,
                         color = TextSecondary
                     )
@@ -362,12 +390,12 @@ fun VideoSpeedConfigDialog(
                 onClick = { onConfirm(liveConfig) },
                 colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
             ) {
-                Text("Aplicar", color = SurfaceDark, fontWeight = FontWeight.Bold)
+                Text(tr("Aplicar", "Apply"), color = SurfaceDark, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar", color = TextSecondary)
+                Text(tr("Cancelar", "Cancel"), color = TextSecondary)
             }
         },
         containerColor = SurfaceDark
@@ -377,8 +405,17 @@ fun VideoSpeedConfigDialog(
 fun VideoSpeedConfig.formatSummary(packMaxDurationMs: Long = VideoSpeedConfig.MAX_WHATSAPP_DURATION_MS): String {
     val maxOutSec = effectiveMaxOutputMs(packMaxDurationMs) / 1000f
     return when (mode) {
-        VideoDurationMode.TRUNCATE_AT_MAX -> "1.0x • Hasta ${String.format(Locale.US, "%.1fs", maxOutSec)}"
-        VideoDurationMode.FIT_FULL_VIDEO -> "Completo <=3x • Hasta ${String.format(Locale.US, "%.1fs", maxOutSec)}"
-        VideoDurationMode.CUSTOM_SPEED -> "${String.format(Locale.US, "%.2fx", speedMultiplier)} • Hasta ${String.format(Locale.US, "%.1fs", maxOutSec)}"
+        VideoDurationMode.TRUNCATE_AT_MAX -> tr(
+            "1.0x • Hasta ${String.format(Locale.US, "%.1fs", maxOutSec)}",
+            "1.0x • Up to ${String.format(Locale.US, "%.1fs", maxOutSec)}"
+        )
+        VideoDurationMode.FIT_FULL_VIDEO -> tr(
+            "Completo <=3x • Hasta ${String.format(Locale.US, "%.1fs", maxOutSec)}",
+            "Full <=3x • Up to ${String.format(Locale.US, "%.1fs", maxOutSec)}"
+        )
+        VideoDurationMode.CUSTOM_SPEED -> tr(
+            "${String.format(Locale.US, "%.2fx", speedMultiplier)} • Hasta ${String.format(Locale.US, "%.1fs", maxOutSec)}",
+            "${String.format(Locale.US, "%.2fx", speedMultiplier)} • Up to ${String.format(Locale.US, "%.1fs", maxOutSec)}"
+        )
     }
 }

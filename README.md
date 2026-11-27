@@ -127,7 +127,7 @@ app/src/main/java/com/stickerforge/app/
 
 1. Clonar el repositorio:
    ```bash
-   git clone git@github.com:Zinko5/zinko-stickers.git
+   git clone git@github.com:gabriel5znk/zinko-stickers.git
    cd zinko-stickers
    ```
 

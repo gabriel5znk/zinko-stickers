@@ -82,6 +82,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.stickerforge.app.domain.WhatsAppExporter
 import com.stickerforge.app.model.PackStickerItem
+import com.stickerforge.app.util.tr
 import com.stickerforge.app.ui.components.TransparencyGrid
 import com.stickerforge.app.ui.theme.AccentTeal
 import com.stickerforge.app.ui.theme.AnimatedPurple
@@ -123,9 +124,9 @@ fun PackMetadataReviewScreen(
         if (uri != null) {
             val success = viewModel.setCustomTrayIconFromUri(context, uri)
             if (success) {
-                Toast.makeText(context, "Icono de bandeja actualizado desde la galeria.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, tr("Icono de bandeja actualizado desde la galeria.", "Tray icon updated from gallery."), Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(context, "No se pudo procesar la imagen para el icono de bandeja.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, tr("No se pudo procesar la imagen para el icono de bandeja.", "Could not process image for tray icon."), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -164,7 +165,7 @@ fun PackMetadataReviewScreen(
                     IconButton(onClick = { viewModel.navigateTo(CurrentScreen.PACK_DETAIL) }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver al detalle",
+                            contentDescription = tr("Volver al detalle", "Back to pack"),
                             tint = TextPrimary
                         )
                     }
@@ -172,7 +173,7 @@ fun PackMetadataReviewScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Metadatos y Exportacion",
+                            text = tr("Metadatos y Exportacion", "Metadata & Export"),
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp,
                             color = TextPrimary
@@ -188,7 +189,7 @@ fun PackMetadataReviewScreen(
                     IconButton(onClick = { viewModel.navigateTo(CurrentScreen.PREVIEW) }) {
                         Icon(
                             imageVector = Icons.Default.Visibility,
-                            contentDescription = "Vista Previa de WhatsApp",
+                            contentDescription = tr("Vista Previa de WhatsApp", "WhatsApp Preview"),
                             tint = AccentTeal
                         )
                     }
@@ -226,7 +227,7 @@ fun PackMetadataReviewScreen(
                                 color = TextPrimary
                             )
                             Text(
-                                text = "Autor: ${activePack.publisher}",
+                                text = tr("Autor: ${activePack.publisher}", "Author: ${activePack.publisher}"),
                                 fontSize = 12.sp,
                                 color = TextSecondary
                             )
@@ -238,7 +239,7 @@ fun PackMetadataReviewScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
-                                contentDescription = "Editar nombre y autor",
+                                contentDescription = tr("Editar nombre y autor", "Edit name and author"),
                                 tint = AccentTeal,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -271,7 +272,7 @@ fun PackMetadataReviewScreen(
                         ) {
                             Text(
                                 text = if (activePack.placeholderCount > 0) {
-                                    "${activePack.realCount} reales + ${activePack.placeholderCount} temporales"
+                                    tr("${activePack.realCount} reales + ${activePack.placeholderCount} temporales", "${activePack.realCount} real + ${activePack.placeholderCount} temporary")
                                 } else {
                                     "${activePack.realCount} / 30 stickers"
                                 },
@@ -288,7 +289,7 @@ fun PackMetadataReviewScreen(
                                 shape = RoundedCornerShape(6.dp)
                             ) {
                                 Text(
-                                    text = "${activePack.stickersMissingEmojisCount} sin emojis",
+                                    text = tr("${activePack.stickersMissingEmojisCount} sin emojis", "${activePack.stickersMissingEmojisCount} missing emojis"),
                                     fontSize = 11.sp,
                                     color = WarningAmber,
                                     fontWeight = FontWeight.SemiBold,
@@ -313,7 +314,7 @@ fun PackMetadataReviewScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Exportacion a WhatsApp",
+                            text = tr("Exportacion a WhatsApp", "WhatsApp Export"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
@@ -324,9 +325,9 @@ fun PackMetadataReviewScreen(
                         ) {
                             Text(
                                 text = when {
-                                    activePack.isExportedToWhatsApp -> "Instalado (Actualizar)"
-                                    activePack.isReadyForWhatsAppExport -> "Listo para exportar"
-                                    else -> "Requisitos pendientes"
+                                    activePack.isExportedToWhatsApp -> tr("Instalado (Actualizar)", "Installed (Update)")
+                                    activePack.isReadyForWhatsAppExport -> tr("Listo para exportar", "Ready to export")
+                                    else -> tr("Requisitos pendientes", "Pending requirements")
                                 },
                                 fontSize = 10.sp,
                                 color = if (activePack.isReadyForWhatsAppExport) EmeraldLight else WarningAmber,
@@ -355,7 +356,7 @@ fun PackMetadataReviewScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "El paquete incluye ${activePack.placeholderCount} sticker(s) transparentes para cumplir el minimo de 3 de WhatsApp y permitir exportar de inmediato.",
+                                    text = tr("El paquete incluye ${activePack.placeholderCount} sticker(s) transparentes para cumplir el minimo de 3 de WhatsApp y permitir exportar de inmediato.", "This pack includes ${activePack.placeholderCount} transparent filler sticker(s) to meet WhatsApp's 3-sticker minimum and allow immediate export."),
                                     fontSize = 11.sp,
                                     color = EmeraldLight
                                 )
@@ -373,7 +374,7 @@ fun PackMetadataReviewScreen(
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Text(
-                                    text = "Debes resolver lo siguiente antes de exportar:",
+                                    text = tr("Debes resolver lo siguiente antes de exportar:", "Resolve the following before exporting:"),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = WarningAmber
@@ -404,7 +405,7 @@ fun PackMetadataReviewScreen(
                         Button(
                             onClick = {
                                 viewModel.autoAssignDefaultEmojisToUnlabeledStickers()
-                                Toast.makeText(context, "Emojis completados automaticamente en todos los stickers.", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, tr("Emojis completados automaticamente en todos los stickers.", "Missing emojis filled automatically on all stickers."), Toast.LENGTH_SHORT).show()
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = AccentTeal),
                             shape = RoundedCornerShape(10.dp),
@@ -418,7 +419,7 @@ fun PackMetadataReviewScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Autocompletar emojis faltantes (${activePack.stickersMissingEmojisCount})",
+                                text = tr("Autocompletar emojis faltantes (${activePack.stickersMissingEmojisCount})", "Auto-fill missing emojis (${activePack.stickersMissingEmojisCount})"),
                                 color = SurfaceDark,
                                 fontWeight = FontWeight.Bold
                             )
@@ -438,7 +439,7 @@ fun PackMetadataReviewScreen(
                                         try {
                                             exportLauncher.launch(intent)
                                         } catch (e: Exception) {
-                                            Toast.makeText(context, "Error al lanzar ${pkg.title}: ${e.message}", Toast.LENGTH_LONG).show()
+                                            Toast.makeText(context, tr("Error al lanzar ${pkg.title}: ${e.message}", "Error launching ${pkg.title}: ${e.message}"), Toast.LENGTH_LONG).show()
                                         }
                                     }
                                 },
@@ -457,7 +458,7 @@ fun PackMetadataReviewScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (activePack.isExportedToWhatsApp) "Actualizar en ${pkg.title}" else "Anadir a ${pkg.title}",
+                                    text = if (activePack.isExportedToWhatsApp) tr("Actualizar en ${pkg.title}", "Update in ${pkg.title}") else tr("Anadir a ${pkg.title}", "Add to ${pkg.title}"),
                                     color = SurfaceDark,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -471,7 +472,7 @@ fun PackMetadataReviewScreen(
                                     try {
                                         exportLauncher.launch(intent)
                                     } catch (e: Exception) {
-                                        Toast.makeText(context, "No se encontro aplicacion compatible de WhatsApp instalada.", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, tr("No se encontro aplicacion compatible de WhatsApp instalada.", "No compatible WhatsApp app installed."), Toast.LENGTH_LONG).show()
                                     }
                                 }
                             },
@@ -488,7 +489,7 @@ fun PackMetadataReviewScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = if (activePack.isExportedToWhatsApp) "Actualizar en WhatsApp" else "Anadir a WhatsApp",
+                                text = if (activePack.isExportedToWhatsApp) tr("Actualizar en WhatsApp", "Update in WhatsApp") else tr("Anadir a WhatsApp", "Add to WhatsApp"),
                                 color = SurfaceDark,
                                 fontWeight = FontWeight.Bold
                             )
@@ -510,7 +511,7 @@ fun PackMetadataReviewScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Simular Chat / Vista Previa de WhatsApp",
+                            text = tr("Simular Chat / Vista Previa de WhatsApp", "Simulate Chat / WhatsApp Preview"),
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -525,13 +526,13 @@ fun PackMetadataReviewScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Icono de Bandeja (Tray Icon)",
+                        text = tr("Icono de Bandeja (Tray Icon)", "Tray Icon"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
                     Text(
-                        text = "Identificador del paquete en la barra de WhatsApp (96x96 px PNG < 50 KB).",
+                        text = tr("Identificador del paquete en la barra de WhatsApp (96x96 px PNG < 50 KB).", "Pack icon shown in WhatsApp's tray bar (96x96 px PNG < 50 KB)."),
                         fontSize = 11.sp,
                         color = TextSecondary
                     )
@@ -584,19 +585,19 @@ fun PackMetadataReviewScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             if (currentTrayFile != null && currentTrayFile.exists()) {
                                 Text(
-                                    text = "Archivo: ${currentTrayFile.name}",
+                                    text = tr("Archivo: ${currentTrayFile.name}", "File: ${currentTrayFile.name}"),
                                     fontSize = 12.sp,
                                     fontFamily = FontFamily.Monospace,
                                     color = TextPrimary
                                 )
                                 Text(
-                                    text = "Tamano: ${currentTrayFile.length() / 1024} KB (limite: 50 KB)",
+                                    text = tr("Tamano: ${currentTrayFile.length() / 1024} KB (limite: 50 KB)", "Size: ${currentTrayFile.length() / 1024} KB (limit: 50 KB)"),
                                     fontSize = 11.sp,
                                     color = EmeraldLight
                                 )
                             } else {
                                 Text(
-                                    text = "Icono no generado aun",
+                                    text = tr("Icono no generado aun", "Icon not generated yet"),
                                     fontSize = 12.sp,
                                     color = WarningAmber
                                 )
@@ -615,7 +616,7 @@ fun PackMetadataReviewScreen(
                             onClick = {
                                 val success = viewModel.setPepeSmolderTrayIconForActivePack(context)
                                 if (success) {
-                                    Toast.makeText(context, "Icono Pepe Smolder aplicado.", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, tr("Icono Pepe Smolder aplicado.", "Pepe Smolder icon applied."), Toast.LENGTH_SHORT).show()
                                 }
                             },
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = EmeraldLight),
@@ -630,16 +631,16 @@ fun PackMetadataReviewScreen(
                                 onClick = {
                                     val success = viewModel.generateTrayIconForActivePack(context, preferPepeDefault = false)
                                     if (success) {
-                                        Toast.makeText(context, "Primer sticker aplicado como icono de bandeja.", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, tr("Primer sticker aplicado como icono de bandeja.", "First sticker applied as tray icon."), Toast.LENGTH_SHORT).show()
                                     } else {
-                                        Toast.makeText(context, "No se pudo procesar el primer sticker como tray icon.", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, tr("No se pudo procesar el primer sticker como tray icon.", "Could not use first sticker as tray icon."), Toast.LENGTH_SHORT).show()
                                     }
                                 },
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentTeal),
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text(text = "1er Sticker", fontSize = 11.sp)
+                                Text(text = tr("1er Sticker", "1st Sticker"), fontSize = 11.sp)
                             }
                         }
                     }
@@ -663,7 +664,7 @@ fun PackMetadataReviewScreen(
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text(text = "Elegir Sticker...", fontSize = 11.sp)
+                                Text(text = tr("Elegir Sticker...", "Pick Sticker..."), fontSize = 11.sp)
                             }
                         }
 
@@ -683,7 +684,7 @@ fun PackMetadataReviewScreen(
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text(text = "De Galeria", fontSize = 11.sp)
+                            Text(text = tr("De Galeria", "From Gallery"), fontSize = 11.sp)
                         }
                     }
                 }
@@ -705,20 +706,20 @@ fun PackMetadataReviewScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Opciones Avanzadas Tecnicas",
+                                text = tr("Opciones Avanzadas Tecnicas", "Advanced Technical Options"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
                             Text(
-                                text = "Identificador, manifiesto contents.json y validacion tecnica",
+                                text = tr("Identificador, manifiesto contents.json y validacion tecnica", "Identifier, contents.json manifest, and technical validation"),
                                 fontSize = 11.sp,
                                 color = TextSecondary
                             )
                         }
                         Icon(
                             imageVector = if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = if (showAdvanced) "Plegar opciones" else "Desplegar opciones",
+                            contentDescription = if (showAdvanced) tr("Plegar opciones", "Collapse options") else tr("Desplegar opciones", "Expand options"),
                             tint = TextSecondary
                         )
                     }
@@ -731,7 +732,7 @@ fun PackMetadataReviewScreen(
                             // 1. Identificador
                             Column {
                                 Text(
-                                    text = "Identificador Unico (identifier)",
+                                    text = tr("Identificador Unico (identifier)", "Unique Identifier"),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
@@ -754,7 +755,7 @@ fun PackMetadataReviewScreen(
                                         shape = RoundedCornerShape(4.dp)
                                     ) {
                                         Text(
-                                            text = "Sin puntos (Valido)",
+                                            text = tr("Sin puntos (Valido)", "No dots (Valid)"),
                                             fontSize = 10.sp,
                                             color = EmeraldLight,
                                             fontWeight = FontWeight.SemiBold,
@@ -767,7 +768,7 @@ fun PackMetadataReviewScreen(
                             // 2. Checklist de Validacion de WhatsApp
                             Column {
                                 Text(
-                                    text = "Checklist de Validacion de WhatsApp",
+                                    text = tr("Checklist de Validacion de WhatsApp", "WhatsApp Validation Checklist"),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
@@ -775,32 +776,32 @@ fun PackMetadataReviewScreen(
                                 Spacer(modifier = Modifier.height(6.dp))
 
                                 ChecklistItem(
-                                    title = "Cantidad de stickers: ${activePack.count} / 30",
-                                    description = "WhatsApp exige entre 3 y 30 stickers por paquete",
+                                    title = tr("Cantidad de stickers: ${activePack.count} / 30", "Sticker count: ${activePack.count} / 30"),
+                                    description = tr("WhatsApp exige entre 3 y 30 stickers por paquete", "WhatsApp requires between 3 and 30 stickers per pack"),
                                     isValid = activePack.canExportCount
                                 )
 
                                 ChecklistItem(
-                                    title = "Resolucion exacta 512x512 y WebP < 100 KB",
-                                    description = "Todos los stickers procesados y optimizados",
+                                    title = tr("Resolucion exacta 512x512 y WebP < 100 KB", "Exact 512x512 resolution & WebP < 100 KB"),
+                                    description = tr("Todos los stickers procesados y optimizados", "All stickers processed and optimized"),
                                     isValid = activePack.stickers.isNotEmpty()
                                 )
 
                                 ChecklistItem(
-                                    title = "Identificador sin puntos",
+                                    title = tr("Identificador sin puntos", "Dot-free identifier"),
                                     description = activePack.identifier,
                                     isValid = activePack.hasValidIdentifier
                                 )
 
                                 ChecklistItem(
-                                    title = "Icono de bandeja (tray_image_file)",
-                                    description = "96x96 px menor a 50 KB",
+                                    title = tr("Icono de bandeja (tray_image_file)", "Tray icon (tray_image_file)"),
+                                    description = tr("96x96 px menor a 50 KB", "96x96 px under 50 KB"),
                                     isValid = activePack.trayImageFile != null && activePack.trayImageFile.exists()
                                 )
 
                                 ChecklistItem(
-                                    title = "Etiquetado con emojis para busqueda",
-                                    description = "${activePack.stickers.count { it.hasValidEmojis }} de ${activePack.count} stickers tienen entre 1 y 3 emojis",
+                                    title = tr("Etiquetado con emojis para busqueda", "Tagged with emojis for search"),
+                                    description = tr("${activePack.stickers.count { it.hasValidEmojis }} de ${activePack.count} stickers tienen entre 1 y 3 emojis", "${activePack.stickers.count { it.hasValidEmojis }} of ${activePack.count} stickers have 1 to 3 emojis"),
                                     isValid = activePack.allStickersHaveEmojis
                                 )
 
@@ -809,7 +810,7 @@ fun PackMetadataReviewScreen(
                                     OutlinedButton(
                                         onClick = {
                                             viewModel.autoAssignDefaultEmojisToUnlabeledStickers()
-                                            Toast.makeText(context, "Emojis completados automaticamente.", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, tr("Emojis completados automaticamente.", "Emojis filled automatically."), Toast.LENGTH_SHORT).show()
                                         },
                                         colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentTeal),
                                         shape = RoundedCornerShape(8.dp),
@@ -818,7 +819,7 @@ fun PackMetadataReviewScreen(
                                         Icon(imageVector = Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = "Completar emojis faltantes",
+                                            text = tr("Completar emojis faltantes", "Fill missing emojis"),
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 12.sp
                                         )
@@ -834,7 +835,7 @@ fun PackMetadataReviewScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Manifiesto contents.json",
+                                        text = tr("Manifiesto contents.json", "contents.json Manifest"),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary
@@ -844,7 +845,7 @@ fun PackMetadataReviewScreen(
 
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Archivo requerido por WhatsApp para indexar el paquete y asociar emojis.",
+                                    text = tr("Archivo requerido por WhatsApp para indexar el paquete y asociar emojis.", "File required by WhatsApp to index the pack and map emojis."),
                                     fontSize = 11.sp,
                                     color = TextSecondary
                                 )
@@ -860,7 +861,7 @@ fun PackMetadataReviewScreen(
                                     Icon(imageVector = Icons.Default.FolderZip, contentDescription = null, tint = SurfaceDark)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "Generar y guardar contents.json",
+                                        text = tr("Generar y guardar contents.json", "Generate and save contents.json"),
                                         color = SurfaceDark,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -913,9 +914,9 @@ fun PackMetadataReviewScreen(
                 val success = viewModel.setTrayIconFromSticker(context, sticker)
                 showSelectStickerTrayDialog = false
                 if (success) {
-                    Toast.makeText(context, "Icono de bandeja actualizado con el sticker seleccionado.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, tr("Icono de bandeja actualizado con el sticker seleccionado.", "Tray icon updated with selected sticker."), Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "No se pudo generar el icono con el sticker seleccionado.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, tr("No se pudo generar el icono con el sticker seleccionado.", "Could not generate icon from selected sticker."), Toast.LENGTH_SHORT).show()
                 }
             }
         )
@@ -933,7 +934,7 @@ fun SelectTrayStickerDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Elegir Sticker para Icono de Bandeja",
+                text = tr("Elegir Sticker para Icono de Bandeja", "Choose Sticker for Tray Icon"),
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary
             )
@@ -941,14 +942,14 @@ fun SelectTrayStickerDialog(
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Selecciona el sticker del paquete que deseas usar como icono de bandeja (se convertira a 96x96 px PNG transparente):",
+                    text = tr("Selecciona el sticker del paquete que deseas usar como icono de bandeja (se convertira a 96x96 px PNG transparente):", "Select the sticker to use as tray icon (converted to 96x96 px transparent PNG):"),
                     fontSize = 12.sp,
                     color = TextSecondary
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 if (stickers.isEmpty()) {
                     Text(
-                        text = "El paquete no tiene stickers.",
+                        text = tr("El paquete no tiene stickers.", "This pack has no stickers."),
                         fontSize = 12.sp,
                         color = WarningAmber
                     )
@@ -992,7 +993,7 @@ fun SelectTrayStickerDialog(
                 onClick = onDismiss,
                 colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
             ) {
-                Text("Cerrar", color = SurfaceDark, fontWeight = FontWeight.Bold)
+                Text(tr("Cerrar", "Close"), color = SurfaceDark, fontWeight = FontWeight.Bold)
             }
         }
     )

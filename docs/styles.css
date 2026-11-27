@@ -164,6 +164,39 @@ a:hover {
   color: var(--color-snow);
 }
 
+.topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: var(--radius-pill);
+  padding: 2px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.lang-switch__btn {
+  background: transparent;
+  border: none;
+  color: var(--color-pearl);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: opacity 0.2s var(--ease-primary);
+}
+
+.lang-switch__btn.is-active {
+  background: var(--color-snow);
+  color: var(--color-abyss);
+}
+
 /* Buttons — Strict 6px radius for CTA/Outlined, 60px for Pills */
 .btn-primary {
   display: inline-flex;

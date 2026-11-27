@@ -33,8 +33,11 @@ import com.stickerforge.app.data.AppPreferences
 import com.stickerforge.app.data.AppUpdatePreferences
 import com.stickerforge.app.domain.AppUpdateInfo
 import com.stickerforge.app.domain.AppUpdateManager
+import com.stickerforge.app.model.AppLanguage
 import com.stickerforge.app.model.PackSortOption
 import com.stickerforge.app.model.sortedByOption
+import com.stickerforge.app.util.AppLocale
+import com.stickerforge.app.util.tr
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,6 +70,7 @@ data class StickerUiState(
     val searchQuery: String = "",
     val selectedFilter: PackFilter = PackFilter.ALL,
     val packSortOption: PackSortOption = PackSortOption.CREATED_DESC,
+    val appLanguage: AppLanguage = AppLanguage.AUTO,
     val skipDeleteStickerConfirm: Boolean = false,
     val statusMessage: String? = null,
     val editingSticker: PackStickerItem? = null,
@@ -134,10 +138,13 @@ class StickerViewModel(
         val appContext = context.applicationContext
         val prefs = AppPreferences(appContext)
         this.appPreferences = prefs
+        val savedLanguage = prefs.getAppLanguage()
+        AppLocale.updateLanguage(savedLanguage)
         _uiState.update {
             it.copy(
                 packSortOption = prefs.getPackSortOption(),
-                skipDeleteStickerConfirm = prefs.isSkipDeleteStickerConfirm()
+                skipDeleteStickerConfirm = prefs.isSkipDeleteStickerConfirm(),
+                appLanguage = savedLanguage
             )
         }
         val repo = StickerPackRepository(appContext)
@@ -209,9 +216,22 @@ class StickerViewModel(
         _uiState.update { it.copy(skipDeleteStickerConfirm = skip) }
     }
 
+    fun setAppLanguage(language: AppLanguage) {
+        AppLocale.updateLanguage(language)
+        appPreferences?.setAppLanguage(language)
+        _uiState.update { it.copy(appLanguage = language) }
+    }
+
     fun resetDeleteStickerConfirm() {
         setSkipDeleteStickerConfirm(false)
-        _uiState.update { it.copy(statusMessage = "Confirmacion al eliminar stickers restablecida") }
+        _uiState.update {
+            it.copy(
+                statusMessage = tr(
+                    "Confirmacion al eliminar stickers restablecida",
+                    "Sticker deletion confirmation restored"
+                )
+            )
+        }
     }
 
     fun dismissStatusMessage() {
@@ -222,7 +242,7 @@ class StickerViewModel(
      * Crea un nuevo paquete con proteccion de rebote (debounce) para evitar bloqueos por clics continuos.
      */
     fun createNewPack(
-        name: String = "Nuevo Pack",
+        name: String = tr("Nuevo Pack", "New Pack"),
         publisher: String = "Zinko Stickers",
         isAnimated: Boolean = false,
         maxDurationMs: Long = 9600L
@@ -287,7 +307,7 @@ class StickerViewModel(
                 packs = updatedPacks,
                 activePackId = nextActiveId,
                 currentScreen = if (updatedPacks.isEmpty() || state.activePackId in packIds) CurrentScreen.PACKS_LIST else state.currentScreen,
-                statusMessage = "${packIds.size} paquete(s) eliminados"
+                statusMessage = tr("${packIds.size} paquete(s) eliminados", "${packIds.size} pack(s) deleted")
             )
         }
         persistCurrentState()
@@ -313,7 +333,7 @@ class StickerViewModel(
             }
             state.copy(
                 packs = updated,
-                statusMessage = "${packIds.size} paquete(s) actualizados"
+                statusMessage = tr("${packIds.size} paquete(s) actualizados", "${packIds.size} pack(s) updated")
             )
         }
         persistCurrentState()
@@ -355,7 +375,7 @@ class StickerViewModel(
     ) {
         if (uris.isEmpty()) return
         if (_uiState.value.isProcessing) {
-            _uiState.update { it.copy(warningMessage = "Ya hay un procesamiento en curso. Espera a que termine.") }
+            _uiState.update { it.copy(warningMessage = tr("Ya hay un procesamiento en curso. Espera a que termine.", "Processing is already in progress. Please wait.")) }
             return
         }
 
@@ -365,7 +385,7 @@ class StickerViewModel(
 
         if (availableSlots <= 0) {
             _uiState.update {
-                it.copy(errorMessage = "El paquete ya alcanzo el maximo de 30 stickers permitido por WhatsApp.")
+                it.copy(errorMessage = tr("El paquete ya alcanzo el maximo de 30 stickers permitido por WhatsApp.", "This pack already reached WhatsApp's maximum of 30 stickers."))
             }
             return
         }
@@ -377,7 +397,7 @@ class StickerViewModel(
             it.copy(
                 isProcessing = true,
                 errorMessage = null,
-                warningMessage = if (omittedCount > 0) "Solo se agregaron los primeros $availableSlots stickers para respetar el limite maximo de 30." else null
+                warningMessage = if (omittedCount > 0) tr("Solo se agregaron los primeros $availableSlots stickers para respetar el limite maximo de 30.", "Only the first $availableSlots stickers were added to stay within the 30-sticker limit.") else null
             )
         }
 
@@ -393,7 +413,7 @@ class StickerViewModel(
                 _uiState.update {
                     it.copy(
                         isProcessing = false,
-                        errorMessage = "No se pudieron leer las imagenes seleccionadas."
+                        errorMessage = tr("No se pudieron leer las imagenes seleccionadas.", "Could not read the selected images.")
                     )
                 }
                 return@launch
@@ -407,7 +427,7 @@ class StickerViewModel(
                 _uiState.update {
                     it.copy(
                         isProcessing = false,
-                        errorMessage = "No se pueden mezclar stickers animados y estaticos en el mismo paquete de WhatsApp."
+                        errorMessage = tr("No se pueden mezclar stickers animados y estaticos en el mismo paquete de WhatsApp.", "Animated and static stickers cannot be mixed in the same WhatsApp pack.")
                     )
                 }
                 return@launch
@@ -418,9 +438,9 @@ class StickerViewModel(
             // Verificacion estricta de coherencia con el tipo de paquete definido
             if (activePack.isAnimated != selectionIsAnimated) {
                 val errorMsg = if (activePack.isAnimated) {
-                    "Este paquete es de tipo animado. Solo se permiten stickers animados (WebP animado / GIF)."
+                    tr("Este paquete es de tipo animado. Solo se permiten stickers animados (WebP animado / GIF).", "This is an animated pack. Only animated stickers (animated WebP / GIF) are allowed.")
                 } else {
-                    "Este paquete es de tipo estatico. No se permiten stickers animados."
+                    tr("Este paquete es de tipo estatico. No se permiten stickers animados.", "This is a static pack. Animated stickers are not allowed.")
                 }
                 _uiState.update {
                     it.copy(
@@ -499,7 +519,7 @@ class StickerViewModel(
         onError: (String) -> Unit = {}
     ) {
         if (_uiState.value.isProcessing) {
-            val msg = "Ya hay un procesamiento en curso. Espera a que termine."
+            val msg = tr("Ya hay un procesamiento en curso. Espera a que termine.", "Processing is already in progress. Please wait.")
             _uiState.update { it.copy(warningMessage = msg) }
             onError(msg)
             return
@@ -507,7 +527,7 @@ class StickerViewModel(
         val currentPack = _uiState.value.activePack
         val availableSlots = (30 - currentPack.realCount).coerceAtLeast(0)
         if (availableSlots <= 0) {
-            val msg = "El paquete ya alcanzo el maximo de 30 stickers permitido por WhatsApp."
+            val msg = tr("El paquete ya alcanzo el maximo de 30 stickers permitido por WhatsApp.", "This pack already reached WhatsApp's maximum of 30 stickers.")
             _uiState.update { it.copy(errorMessage = msg) }
             onError(msg)
             return
@@ -518,7 +538,7 @@ class StickerViewModel(
         _uiState.update {
             it.copy(
                 isProcessing = true,
-                processingProgress = "Descargando medio de ${detectedPlatform.displayName}...",
+                processingProgress = tr("Descargando medio de ${detectedPlatform.localizedName()}...", "Downloading media from ${detectedPlatform.localizedName()}..."),
                 lastDiagnosticLog = null
             )
         }
@@ -533,9 +553,9 @@ class StickerViewModel(
                 _uiState.update {
                     it.copy(
                         processingProgress = if (willBeAnimated)
-                            "Convirtiendo a sticker animado WebP..."
+                            tr("Convirtiendo a sticker animado WebP...", "Converting to animated WebP sticker...")
                         else
-                            "Convirtiendo a sticker estatico WebP..."
+                            tr("Convirtiendo a sticker estatico WebP...", "Converting to static WebP sticker...")
                     )
                 }
 
@@ -554,9 +574,9 @@ class StickerViewModel(
 
                 if (processed != null) {
                     val defaultName = when {
-                        !mediaResult.username.isNullOrBlank() -> "${mediaResult.platform.displayName} @${mediaResult.username}"
-                        !mediaResult.title.isNullOrBlank() -> "${mediaResult.platform.displayName} ${mediaResult.title.take(24)}".trim()
-                        else -> "${mediaResult.platform.displayName} Sticker ${currentPack.count + 1}"
+                        !mediaResult.username.isNullOrBlank() -> "${mediaResult.platform.localizedName()} @${mediaResult.username}"
+                        !mediaResult.title.isNullOrBlank() -> "${mediaResult.platform.localizedName()} ${mediaResult.title.take(24)}".trim()
+                        else -> "${mediaResult.platform.localizedName()} Sticker ${currentPack.count + 1}"
                     }
 
                     val defaultAccessibility = buildString {
@@ -610,7 +630,7 @@ class StickerViewModel(
                 } else {
                     val diagLog = DiagnosticLogger.getLog()
                     android.util.Log.e("StickerViewModel", "Fallo al procesar medio de ${mediaResult.platform.displayName}: archivo=${mediaResult.file.name}, tamano=${mediaResult.file.length()}")
-                    val msg = "No se pudo procesar el video de ${mediaResult.platform.displayName}. Si es un video de muy larga duracion, es posible que su formato requiera el archivo completo. Intenta con un clip mas corto o mediante YouTube."
+                    val msg = tr("No se pudo procesar el video de ${mediaResult.platform.localizedName()}. Si es un video de muy larga duracion, es posible que su formato requiera el archivo completo. Intenta con un clip mas corto o mediante YouTube.", "Could not process the video from ${mediaResult.platform.localizedName()}. Long videos may require the full file. Try a shorter clip or YouTube.")
                     _uiState.update {
                         it.copy(
                             isProcessing = false,
@@ -627,9 +647,9 @@ class StickerViewModel(
                 val rawMsg = e.message ?: ""
                 val msg = when {
                     rawMsg.contains("50 MB", ignoreCase = true) || rawMsg.contains("demasiado largo", ignoreCase = true) || rawMsg.contains("extenso", ignoreCase = true) ->
-                        "El video es demasiado extenso para procesarse directamente. Para videos de larga duracion, se recomienda usar enlaces de YouTube o un archivo mas corto."
+                        tr("El video es demasiado extenso para procesarse directamente. Para videos de larga duracion, se recomienda usar enlaces de YouTube o un archivo mas corto.", "The video is too long to process directly. For long videos, try a YouTube link or a shorter file.")
                     rawMsg.isNotBlank() -> rawMsg
-                    else -> "Error al descargar o procesar el contenido desde el enlace."
+                    else -> tr("Error al descargar o procesar el contenido desde el enlace.", "Error downloading or processing content from the link.")
                 }
                 _uiState.update {
                     it.copy(
@@ -675,7 +695,7 @@ class StickerViewModel(
     fun startEditingSticker(sticker: PackStickerItem) {
         if (_uiState.value.isProcessing) {
             _uiState.update {
-                it.copy(warningMessage = "Espera a que termine el procesamiento actual antes de editar otro sticker.")
+                it.copy(warningMessage = tr("Espera a que termine el procesamiento actual antes de editar otro sticker.", "Wait for current processing to finish before editing another sticker."))
             }
             return
         }
@@ -694,7 +714,7 @@ class StickerViewModel(
     ) {
         if (_uiState.value.isProcessing) {
             _uiState.update {
-                it.copy(warningMessage = "Ya hay un guardado o procesamiento en curso.")
+                it.copy(warningMessage = tr("Ya hay un guardado o procesamiento en curso.", "A save or processing operation is already in progress."))
             }
             return
         }
@@ -788,7 +808,7 @@ class StickerViewModel(
                     _uiState.update {
                         it.copy(
                             isProcessing = false,
-                            errorMessage = "Error al actualizar el recorte del sticker."
+                            errorMessage = tr("Error al actualizar el recorte del sticker.", "Error updating sticker crop.")
                         )
                     }
                 }
@@ -796,7 +816,7 @@ class StickerViewModel(
                 _uiState.update {
                     it.copy(
                         isProcessing = false,
-                        errorMessage = e.message ?: "Error inesperado al guardar el recorte."
+                        errorMessage = e.message ?: tr("Error inesperado al guardar el recorte.", "Unexpected error saving crop.")
                     )
                 }
             } finally {
@@ -865,7 +885,7 @@ class StickerViewModel(
         val toPack = state.packs.firstOrNull { it.id == toPackId }
 
         if (fromPack == null || toPack == null) {
-            val err = "Paquete no encontrado."
+            val err = tr("Paquete no encontrado.", "Pack not found.")
             _uiState.update { it.copy(errorMessage = err, movingSticker = null) }
             onError(err)
             return false
@@ -877,7 +897,7 @@ class StickerViewModel(
         }
 
         if (toPack.realCount >= 30) {
-            val err = "El paquete destino ya tiene el maximo permitido de 30 stickers."
+            val err = tr("El paquete destino ya tiene el maximo permitido de 30 stickers.", "Target pack already has the maximum of 30 stickers.")
             _uiState.update { it.copy(errorMessage = err, movingSticker = null) }
             onError(err)
             return false
@@ -885,9 +905,9 @@ class StickerViewModel(
 
         if (sticker.isAnimated != toPack.isAnimated) {
             val err = if (sticker.isAnimated) {
-                "No se puede mover un sticker animado a un paquete estatico."
+                tr("No se puede mover un sticker animado a un paquete estatico.", "Cannot move an animated sticker to a static pack.")
             } else {
-                "No se puede mover un sticker estatico a un paquete animado."
+                tr("No se puede mover un sticker estatico a un paquete animado.", "Cannot move a static sticker to an animated pack.")
             }
             _uiState.update { it.copy(errorMessage = err, movingSticker = null) }
             onError(err)
@@ -937,7 +957,7 @@ class StickerViewModel(
     ) {
         if (uris.isEmpty()) return
         if (_uiState.value.isProcessing) {
-            _uiState.update { it.copy(warningMessage = "Ya hay un procesamiento en curso. Espera a que termine.") }
+            _uiState.update { it.copy(warningMessage = tr("Ya hay un procesamiento en curso. Espera a que termine.", "Processing is already in progress. Please wait.")) }
             return
         }
 
@@ -946,7 +966,7 @@ class StickerViewModel(
         val availableSlots = (30 - pack.realCount).coerceAtLeast(0)
         if (availableSlots <= 0) {
             _uiState.update {
-                it.copy(errorMessage = "El paquete ya alcanzo el maximo de 30 stickers permitido por WhatsApp.")
+                it.copy(errorMessage = tr("El paquete ya alcanzo el maximo de 30 stickers permitido por WhatsApp.", "This pack already reached WhatsApp's maximum of 30 stickers."))
             }
             return
         }
@@ -969,7 +989,7 @@ class StickerViewModel(
                 _uiState.update {
                     it.copy(
                         isProcessing = false,
-                        errorMessage = "Este paquete es de tipo estatico. No se permiten stickers animados."
+                        errorMessage = tr("Este paquete es de tipo estatico. No se permiten stickers animados.", "This is a static pack. Animated stickers are not allowed.")
                     )
                 }
                 return@launch
@@ -978,7 +998,7 @@ class StickerViewModel(
                 _uiState.update {
                     it.copy(
                         isProcessing = false,
-                        errorMessage = "Este paquete es de tipo animado. Solo se permiten stickers animados."
+                        errorMessage = tr("Este paquete es de tipo animado. Solo se permiten stickers animados.", "This is an animated pack. Only animated stickers are allowed.")
                     )
                 }
                 return@launch
@@ -1056,7 +1076,7 @@ class StickerViewModel(
         onError: (String) -> Unit = {}
     ) {
         if (_uiState.value.isProcessing) {
-            val msg = "Ya hay un procesamiento en curso. Espera a que termine."
+            val msg = tr("Ya hay un procesamiento en curso. Espera a que termine.", "Processing is already in progress. Please wait.")
             _uiState.update { it.copy(warningMessage = msg) }
             onError(msg)
             return
@@ -1064,7 +1084,7 @@ class StickerViewModel(
         val state = _uiState.value
         val pack = state.packs.firstOrNull { it.id == targetPackId }
         if (pack == null) {
-            val msg = "Paquete no encontrado."
+            val msg = tr("Paquete no encontrado.", "Pack not found.")
             _uiState.update { it.copy(errorMessage = msg) }
             onError(msg)
             return
@@ -1072,7 +1092,7 @@ class StickerViewModel(
 
         val availableSlots = (30 - pack.realCount).coerceAtLeast(0)
         if (availableSlots <= 0) {
-            val msg = "El paquete ya alcanzo el maximo de 30 stickers permitido por WhatsApp."
+            val msg = tr("El paquete ya alcanzo el maximo de 30 stickers permitido por WhatsApp.", "This pack already reached WhatsApp's maximum of 30 stickers.")
             _uiState.update { it.copy(errorMessage = msg) }
             onError(msg)
             return
@@ -1083,7 +1103,7 @@ class StickerViewModel(
         _uiState.update {
             it.copy(
                 isProcessing = true,
-                processingProgress = "Descargando medio de ${detectedPlatform.displayName}...",
+                processingProgress = tr("Descargando medio de ${detectedPlatform.localizedName()}...", "Downloading media from ${detectedPlatform.localizedName()}..."),
                 lastDiagnosticLog = null
             )
         }
@@ -1098,9 +1118,9 @@ class StickerViewModel(
                 _uiState.update {
                     it.copy(
                         processingProgress = if (willBeAnimated)
-                            "Convirtiendo a sticker animado WebP..."
+                            tr("Convirtiendo a sticker animado WebP...", "Converting to animated WebP sticker...")
                         else
-                            "Convirtiendo a sticker estatico WebP..."
+                            tr("Convirtiendo a sticker estatico WebP...", "Converting to static WebP sticker...")
                     )
                 }
 
@@ -1119,9 +1139,9 @@ class StickerViewModel(
 
                 if (processed != null) {
                     val defaultName = when {
-                        !mediaResult.username.isNullOrBlank() -> "${mediaResult.platform.displayName} @${mediaResult.username}"
-                        !mediaResult.title.isNullOrBlank() -> "${mediaResult.platform.displayName} ${mediaResult.title.take(24)}".trim()
-                        else -> "${mediaResult.platform.displayName} Sticker ${pack.count + 1}"
+                        !mediaResult.username.isNullOrBlank() -> "${mediaResult.platform.localizedName()} @${mediaResult.username}"
+                        !mediaResult.title.isNullOrBlank() -> "${mediaResult.platform.localizedName()} ${mediaResult.title.take(24)}".trim()
+                        else -> "${mediaResult.platform.localizedName()} Sticker ${pack.count + 1}"
                     }
 
                     val defaultAccessibility = buildString {
@@ -1184,7 +1204,7 @@ class StickerViewModel(
                     onSuccess()
                 } else {
                     val diagLog = DiagnosticLogger.getLog()
-                    val msg = "No se pudo procesar el video de ${mediaResult.platform.displayName}."
+                    val msg = tr("No se pudo procesar el video de ${mediaResult.platform.localizedName()}.", "Could not process the video from ${mediaResult.platform.localizedName()}.")
                     _uiState.update {
                         it.copy(
                             isProcessing = false,
@@ -1197,7 +1217,7 @@ class StickerViewModel(
                 }
             } catch (e: Exception) {
                 val diagLog = DiagnosticLogger.getLog()
-                val errorMsg = e.message ?: "Error al descargar e importar medio."
+                val errorMsg = e.message ?: tr("Error al descargar e importar medio.", "Error downloading and importing media.")
                 _uiState.update {
                     it.copy(
                         isProcessing = false,
@@ -1564,9 +1584,9 @@ class StickerViewModel(
                 val packIdToMark = exportedPackId ?: _uiState.value.activePackId
                 val wasPreviouslyExported = _uiState.value.packs.firstOrNull { it.id == packIdToMark }?.isExportedToWhatsApp == true
                 val successMessage = if (wasPreviouslyExported) {
-                    "Paquete actualizado en WhatsApp con exito."
+                    tr("Paquete actualizado en WhatsApp con exito.", "Pack updated in WhatsApp successfully.")
                 } else {
-                    "Paquete anadido a WhatsApp con exito."
+                    tr("Paquete anadido a WhatsApp con exito.", "Pack added to WhatsApp successfully.")
                 }
                 _uiState.update { state ->
                     val updatedPacks = state.packs.map { p ->
@@ -1584,7 +1604,7 @@ class StickerViewModel(
                 if (!result.validationError.isNullOrBlank()) {
                     _uiState.update {
                         it.copy(
-                            exportErrorMessage = "Error de validacion de WhatsApp: ${result.validationError}",
+                            exportErrorMessage = tr("Error de validacion de WhatsApp: ${result.validationError}", "WhatsApp validation error: ${result.validationError}"),
                             exportSuccessMessage = null
                         )
                     }
@@ -1618,7 +1638,7 @@ class StickerViewModel(
         }
 
         if (packsToExport.isEmpty()) {
-            _uiState.update { it.copy(backupErrorMessage = "No hay paquetes seleccionados para exportar.") }
+            _uiState.update { it.copy(backupErrorMessage = tr("No hay paquetes seleccionados para exportar.", "No packs selected to export.")) }
             return
         }
 
@@ -1629,9 +1649,9 @@ class StickerViewModel(
                 try {
                     context.contentResolver.openOutputStream(outputUri)?.use { out ->
                         StickerPackBackupManager.exportPacksToZip(packsToExport, out)
-                    } ?: BackupExportResult.Error("No se pudo abrir el archivo de destino para escritura.")
+                    } ?: BackupExportResult.Error(tr("No se pudo abrir el archivo de destino para escritura.", "Could not open target file for writing."))
                 } catch (e: Exception) {
-                    BackupExportResult.Error("Error al escribir el archivo de respaldo: ${e.message}")
+                    BackupExportResult.Error(tr("Error al escribir el archivo de respaldo: ${e.message}", "Error writing backup file: ${e.message}"))
                 }
             }
 
@@ -1640,7 +1660,7 @@ class StickerViewModel(
                     is BackupExportResult.Success -> {
                         state.copy(
                             isProcessing = false,
-                            backupSuccessMessage = "Respaldo exportado exitosamente: ${result.packsCount} paquete(s) y ${result.stickersCount} sticker(s).",
+                            backupSuccessMessage = tr("Respaldo exportado exitosamente: ${result.packsCount} paquete(s) y ${result.stickersCount} sticker(s).", "Backup exported successfully: ${result.packsCount} pack(s) and ${result.stickersCount} sticker(s)."),
                             backupErrorMessage = null
                         )
                     }
@@ -1668,9 +1688,9 @@ class StickerViewModel(
                 try {
                     context.contentResolver.openInputStream(inputUri)?.use { inStream ->
                         StickerPackBackupManager.importPacksFromZip(context, inStream, existingIds)
-                    } ?: BackupImportResult.Error("No se pudo abrir el archivo seleccionado.")
+                    } ?: BackupImportResult.Error(tr("No se pudo abrir el archivo seleccionado.", "Could not open selected file."))
                 } catch (e: Exception) {
-                    BackupImportResult.Error("Error al leer el archivo de respaldo: ${e.message}")
+                    BackupImportResult.Error(tr("Error al leer el archivo de respaldo: ${e.message}", "Error reading backup file: ${e.message}"))
                 }
             }
 
@@ -1683,7 +1703,7 @@ class StickerViewModel(
                             isProcessing = false,
                             packs = updatedPacks,
                             activePackId = newActiveId,
-                            backupSuccessMessage = "Respaldo importado exitosamente: ${result.packsCount} paquete(s) y ${result.stickersCount} sticker(s).",
+                            backupSuccessMessage = tr("Respaldo importado exitosamente: ${result.packsCount} paquete(s) y ${result.stickersCount} sticker(s).", "Backup imported successfully: ${result.packsCount} pack(s) and ${result.stickersCount} sticker(s)."),
                             backupErrorMessage = null
                         )
                     }
@@ -1743,7 +1763,7 @@ class StickerViewModel(
                             isUpdateChecking = false,
                             availableUpdate = null,
                             updateStatusMessage = if (isManualCheck) {
-                                "Ya tienes la version mas reciente (v${BuildConfig.VERSION_NAME})"
+                                tr("Ya tienes la version mas reciente (v${BuildConfig.VERSION_NAME})", "You already have the latest version (v${BuildConfig.VERSION_NAME})")
                             } else null
                         )
                     }
@@ -1753,7 +1773,7 @@ class StickerViewModel(
                     state.copy(
                         isUpdateChecking = false,
                         updateErrorMessage = if (isManualCheck) {
-                            "No se pudo comprobar actualizaciones: ${error.message}"
+                            tr("No se pudo comprobar actualizaciones: ${error.message}", "Could not check for updates: ${error.message}")
                         } else null
                     )
                 }
@@ -1814,7 +1834,7 @@ class StickerViewModel(
                 _uiState.update {
                     it.copy(
                         isDownloadingUpdate = false,
-                        updateErrorMessage = "Error al descargar actualizacion: ${error.message}"
+                        updateErrorMessage = tr("Error al descargar actualizacion: ${error.message}", "Error downloading update: ${error.message}")
                     )
                 }
             }
@@ -1828,7 +1848,7 @@ class StickerViewModel(
             context.startActivity(intent)
         } catch (e: Exception) {
             _uiState.update {
-                it.copy(updateErrorMessage = "Error al iniciar instalador: ${e.message}")
+                it.copy(updateErrorMessage = tr("Error al iniciar instalador: ${e.message}", "Error launching installer: ${e.message}"))
             }
         }
     }

@@ -2,6 +2,7 @@ package com.stickerforge.app.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.stickerforge.app.model.AppLanguage
 import com.stickerforge.app.model.PackSortOption
 
 class AppPreferences(context: Context) {
@@ -25,9 +26,19 @@ class AppPreferences(context: Context) {
         prefs.edit().putBoolean(KEY_SKIP_DELETE_STICKER_CONFIRM, skip).apply()
     }
 
+    fun getAppLanguage(): AppLanguage {
+        val name = prefs.getString(KEY_APP_LANGUAGE, null) ?: return AppLanguage.AUTO
+        return AppLanguage.entries.firstOrNull { it.name == name } ?: AppLanguage.AUTO
+    }
+
+    fun setAppLanguage(language: AppLanguage) {
+        prefs.edit().putString(KEY_APP_LANGUAGE, language.name).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "zinko_app_prefs"
         private const val KEY_PACK_SORT_OPTION = "pack_sort_option"
         private const val KEY_SKIP_DELETE_STICKER_CONFIRM = "skip_delete_sticker_confirm"
+        private const val KEY_APP_LANGUAGE = "app_language"
     }
 }

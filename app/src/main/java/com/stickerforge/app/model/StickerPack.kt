@@ -1,5 +1,6 @@
 package com.stickerforge.app.model
 
+import com.stickerforge.app.util.tr
 import java.io.File
 import java.util.UUID
 
@@ -50,7 +51,7 @@ data class StickerPack(
         get() = stickers.size >= 30
 
     val typeLabel: String
-        get() = if (isAnimated) "Animado" else "Estatico"
+        get() = if (isAnimated) tr("Animado", "Animated") else tr("Estatico", "Static")
 
     val hasValidIdentifier: Boolean
         get() = identifier.isNotBlank() && !identifier.contains(".")
@@ -70,19 +71,44 @@ data class StickerPack(
     fun getValidationIssues(): List<String> {
         val issues = mutableListOf<String>()
         if (count < 3) {
-            issues.add("Faltan stickers: WhatsApp requiere al menos 3 (actual: $count)")
+            issues.add(
+                tr(
+                    "Faltan stickers: WhatsApp requiere al menos 3 (actual: $count)",
+                    "Missing stickers: WhatsApp requires at least 3 (current: $count)"
+                )
+            )
         } else if (count > 30) {
-            issues.add("Exceso de stickers: WhatsApp permite maximo 30 (actual: $count)")
+            issues.add(
+                tr(
+                    "Exceso de stickers: WhatsApp permite maximo 30 (actual: $count)",
+                    "Too many stickers: WhatsApp allows up to 30 (current: $count)"
+                )
+            )
         }
         if (!hasValidIdentifier) {
-            issues.add("El identificador del paquete contiene puntos o caracteres no permitidos")
+            issues.add(
+                tr(
+                    "El identificador del paquete contiene puntos o caracteres no permitidos",
+                    "The pack identifier contains dots or disallowed characters"
+                )
+            )
         }
         val missingEmojis = stickersMissingEmojisCount
         if (missingEmojis > 0) {
-            issues.add("$missingEmojis sticker(s) no tienen entre 1 y 3 emojis asignados")
+            issues.add(
+                tr(
+                    "$missingEmojis sticker(s) no tienen entre 1 y 3 emojis asignados",
+                    "$missingEmojis sticker(s) do not have 1 to 3 emojis assigned"
+                )
+            )
         }
         if (trayImageFile == null) {
-            issues.add("Falta generar el icono de bandeja (tray icon de 96x96 px)")
+            issues.add(
+                tr(
+                    "Falta generar el icono de bandeja (tray icon de 96x96 px)",
+                    "Missing tray icon (96x96 px)"
+                )
+            )
         }
         return issues
     }

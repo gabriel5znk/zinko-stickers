@@ -76,6 +76,7 @@ import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import coil.request.ImageRequest
 import com.stickerforge.app.model.PackStickerItem
+import com.stickerforge.app.util.tr
 import com.stickerforge.app.ui.components.TransparencyGrid
 import com.stickerforge.app.ui.theme.AccentTeal
 import com.stickerforge.app.ui.theme.BackgroundDark
@@ -95,12 +96,24 @@ enum class PreviewBackground(val label: String, val color: Color) {
     WHATSAPP_LIGHT("Claro", Color(0xFFEFEAE2)),
     WHATSAPP_DARK("Oscuro", Color(0xFF0B141A)),
     WHATSAPP_GREEN("Verde", Color(0xFF075E54)),
-    TRANSPARENCY("Transparente", Color.Transparent)
+    TRANSPARENCY("Transparente", Color.Transparent);
+
+    fun localizedLabel(): String = when (this) {
+        WHATSAPP_LIGHT -> tr("Claro", "Light")
+        WHATSAPP_DARK -> tr("Oscuro", "Dark")
+        WHATSAPP_GREEN -> tr("Verde", "Green")
+        TRANSPARENCY -> tr("Transparente", "Transparent")
+    }
 }
 
 enum class PreviewDisplayMode(val label: String) {
     CHAT_SIMULATION("Vista Chat"),
-    KEYBOARD_GRID("Selector / Teclado")
+    KEYBOARD_GRID("Selector / Teclado");
+
+    fun localizedLabel(): String = when (this) {
+        CHAT_SIMULATION -> tr("Vista Chat", "Chat View")
+        KEYBOARD_GRID -> tr("Selector / Teclado", "Picker / Keyboard")
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -132,7 +145,7 @@ fun PackPreviewScreen(
                         title = {
                             Column {
                                 Text(
-                                    text = "Vista Previa de WhatsApp",
+                                    text = tr("Vista Previa de WhatsApp", "WhatsApp Preview"),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 17.sp,
                                     color = TextPrimary
@@ -148,7 +161,7 @@ fun PackPreviewScreen(
                             IconButton(onClick = onBack) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Volver",
+                                    contentDescription = tr("Volver", "Back"),
                                     tint = TextPrimary
                                 )
                             }
@@ -162,14 +175,14 @@ fun PackPreviewScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Info,
-                                    contentDescription = "Ficha Tecnica",
+                                    contentDescription = tr("Ficha Tecnica", "Tech Specs"),
                                     tint = if (inspectedSticker != null) AccentTeal else TextSecondary
                                 )
                             }
                             IconButton(onClick = onProceedToExport) {
                                 Icon(
                                     imageVector = Icons.Default.Tune,
-                                    contentDescription = "Metadatos y Exportacion",
+                                    contentDescription = tr("Metadatos y Exportacion", "Metadata & Export"),
                                     tint = EmeraldLight
                                 )
                             }
@@ -208,7 +221,7 @@ fun PackPreviewScreen(
                             .weight(1f)
                             .height(44.dp)
                     ) {
-                        Text(text = "Volver al Pack", color = TextPrimary)
+                        Text(text = tr("Volver al Pack", "Back to Pack"), color = TextPrimary)
                     }
 
                     Button(
@@ -226,7 +239,7 @@ fun PackPreviewScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Exportar a WhatsApp",
+                            text = tr("Exportar a WhatsApp", "Export to WhatsApp"),
                             fontWeight = FontWeight.Bold,
                             color = SurfaceDark
                         )
@@ -258,7 +271,7 @@ fun PackPreviewScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No hay stickers en este paquete para previsualizar.",
+                            text = tr("No hay stickers en este paquete para previsualizar.", "No stickers in this pack to preview."),
                             color = TextSecondary,
                             textAlign = TextAlign.Center
                         )
@@ -362,7 +375,7 @@ private fun CompactPreviewControlsBar(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "Teclado",
+                        text = tr("Teclado", "Keyboard"),
                         fontSize = 11.sp,
                         fontWeight = if (keyboardSelected) FontWeight.Bold else FontWeight.Normal,
                         color = if (keyboardSelected) SurfaceDark else TextSecondary
@@ -397,7 +410,7 @@ private fun CompactPreviewControlsBar(
                     if (isSelected) {
                         Icon(
                             imageVector = Icons.Default.Check,
-                            contentDescription = bgOption.label,
+                            contentDescription = bgOption.localizedLabel(),
                             tint = if (bgOption == PreviewBackground.WHATSAPP_LIGHT) SurfaceDark else Color.White,
                             modifier = Modifier.size(14.dp)
                         )
@@ -437,7 +450,7 @@ private fun ChatSimulationView(
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(
-                        text = "Simulacion de chat • Toca un sticker para inspeccionar",
+                        text = tr("Simulacion de chat • Toca un sticker para inspeccionar", "Chat simulation • Tap a sticker to inspect"),
                         fontSize = 11.sp,
                         color = if (isDarkBg) TextSecondary else Color(0xFF54656F),
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -522,7 +535,7 @@ private fun KeyboardTraySimulationView(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = "Bandeja de Stickers (Como se vera en el teclado de WhatsApp):",
+                text = tr("Bandeja de Stickers (Como se vera en el teclado de WhatsApp):", "Sticker Tray (How it looks on WhatsApp keyboard):"),
                 style = MaterialTheme.typography.labelMedium,
                 color = TextSecondary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -601,7 +614,7 @@ private fun StickerTechnicalInspector(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Ficha Tecnica del Sticker",
+                        text = tr("Ficha Tecnica del Sticker", "Sticker Tech Specs"),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
@@ -614,7 +627,7 @@ private fun StickerTechnicalInspector(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Cerrar",
+                        contentDescription = tr("Cerrar", "Close"),
                         tint = TextSecondary,
                         modifier = Modifier.size(16.dp)
                     )
@@ -633,18 +646,18 @@ private fun StickerTechnicalInspector(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Dimensiones: ${sticker.processedSticker.width}x${sticker.processedSticker.height} px",
+                        text = tr("Dimensiones: ${sticker.processedSticker.width}x${sticker.processedSticker.height} px", "Dimensions: ${sticker.processedSticker.width}x${sticker.processedSticker.height} px"),
                         style = MaterialTheme.typography.bodySmall,
                         color = EmeraldLight,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Peso: ${sticker.processedSticker.formattedSize} (<$maxWeightKb KB)",
+                        text = tr("Peso: ${sticker.processedSticker.formattedSize} (<$maxWeightKb KB)", "Size: ${sticker.processedSticker.formattedSize} (<$maxWeightKb KB)"),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isUnderLimit) EmeraldLight else Color(0xFFEA4335)
                     )
                     Text(
-                        text = "Nombre: ${sticker.name.ifBlank { "Sin nombre" }}",
+                        text = tr("Nombre: ${sticker.name.ifBlank { "Sin nombre" }}", "Name: ${sticker.name.ifBlank { "Unnamed" }}"),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextPrimary,
                         maxLines = 1,
@@ -654,12 +667,12 @@ private fun StickerTechnicalInspector(
 
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "Emojis: ${if (sticker.emojis.isNotEmpty()) sticker.emojis.joinToString(" ") else "Sin emojis"}",
+                        text = tr("Emojis: ${if (sticker.emojis.isNotEmpty()) sticker.emojis.joinToString(" ") else "Sin emojis"}", "Emojis: ${if (sticker.emojis.isNotEmpty()) sticker.emojis.joinToString(" ") else "No emojis"}"),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextPrimary
                     )
                     Text(
-                        text = "Tipo: ${if (sticker.isAnimated) "Animado WebP (<10s)" else "Estatico WebP"}",
+                        text = tr("Tipo: ${if (sticker.isAnimated) "Animado WebP (<10s)" else "Estatico WebP"}", "Type: ${if (sticker.isAnimated) "Animated WebP (<10s)" else "Static WebP"}"),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (sticker.isAnimated) AnimatedPurple else TextSecondary
                     )
@@ -687,7 +700,7 @@ private fun StickerTechnicalInspector(
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = "Ajustar Recorte", fontSize = 11.sp, color = TextPrimary)
+                    Text(text = tr("Ajustar Recorte", "Adjust Crop"), fontSize = 11.sp, color = TextPrimary)
                 }
 
                 OutlinedButton(
@@ -705,7 +718,7 @@ private fun StickerTechnicalInspector(
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = "Editar Metadatos", fontSize = 11.sp, color = TextPrimary)
+                    Text(text = tr("Editar Metadatos", "Edit Metadata"), fontSize = 11.sp, color = TextPrimary)
                 }
             }
         }
