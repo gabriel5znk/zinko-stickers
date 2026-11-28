@@ -925,21 +925,6 @@ fun PackListScreen(
             }
         )
     }
-
-    if (uiState.isUpdateDialogVisible && uiState.availableUpdate != null) {
-        AppUpdateDialog(
-            updateInfo = uiState.availableUpdate!!,
-            currentVersionName = BuildConfig.VERSION_NAME,
-            isDownloading = uiState.isDownloadingUpdate,
-            downloadProgress = uiState.updateDownloadProgress,
-            readyToInstall = uiState.readyToInstallApk != null,
-            errorMessage = uiState.updateErrorMessage,
-            onUpdate = { viewModel.startUpdateDownload(context) },
-            onInstall = { viewModel.installApk(context) },
-            onDismiss = { viewModel.dismissUpdateDialog() },
-            onIgnoreThisVersion = { viewModel.ignoreCurrentUpdate(context) }
-        )
-    }
 }
 
 @Composable

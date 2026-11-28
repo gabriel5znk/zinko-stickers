@@ -531,9 +531,10 @@ fun CropScreen(
                             }
                     }
 
-                    if (!stickerItem.isAnimated && activePreviewBmp != null) {
+                    val staticPreviewBmp = activePreviewBmp ?: previewSourceBitmap
+                    if (!stickerItem.isAnimated && staticPreviewBmp != null && !staticPreviewBmp.isRecycled) {
                         Image(
-                            bitmap = activePreviewBmp.asImageBitmap(),
+                            bitmap = staticPreviewBmp.asImageBitmap(),
                             contentDescription = tr("Recorte de sticker", "Sticker crop"),
                             contentScale = ContentScale.Fit,
                             modifier = transformModifier
@@ -554,8 +555,12 @@ fun CropScreen(
                     } else {
                         val modelData = if (stickerItem.isAnimated) {
                             stickerItem.processedSticker.file
-                        } else {
+                        } else if (stickerItem.sourceUri.scheme == "file" &&
+                            stickerItem.sourceUri.path?.let { File(it).exists() } == true
+                        ) {
                             stickerItem.sourceUri
+                        } else {
+                            stickerItem.processedSticker.file
                         }
 
                         AsyncImage(

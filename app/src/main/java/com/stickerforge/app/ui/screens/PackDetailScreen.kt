@@ -1329,7 +1329,7 @@ fun UrlMediaImportDialog(
         UniversalMediaResolver.detectPlatform(urlText.trim())
     }
 
-    if (showDurationInfoDialog) {
+    if (isAnimatedPack && showDurationInfoDialog) {
         AlertDialog(
             onDismissRequest = { showDurationInfoDialog = false },
             title = {
@@ -1387,36 +1387,38 @@ fun UrlMediaImportDialog(
                     color = TextSecondary
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                if (isAnimatedPack) {
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = Color(0x22F59E0B),
-                        border = BorderStroke(1.dp, Color(0x55F59E0B)),
-                        modifier = Modifier.clickable { showDurationInfoDialog = true }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color(0x22F59E0B),
+                            border = BorderStroke(1.dp, Color(0x55F59E0B)),
+                            modifier = Modifier.clickable { showDurationInfoDialog = true }
                         ) {
-                            Text(
-                                text = tr("Solo primeros 9.6s", "First 9.6s only"),
-                                fontWeight = FontWeight.SemiBold,
-                                color = WarningAmber,
-                                fontSize = 11.sp
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = tr("Informacion sobre el limite de duracion", "Duration limit info"),
-                                tint = WarningAmber,
-                                modifier = Modifier.size(14.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = tr("Solo primeros 9.6s", "First 9.6s only"),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = WarningAmber,
+                                    fontSize = 11.sp
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Icon(
+                                    imageVector = Icons.Default.Info,
+                                    contentDescription = tr("Informacion sobre el limite de duracion", "Duration limit info"),
+                                    tint = WarningAmber,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
                         }
                     }
                 }

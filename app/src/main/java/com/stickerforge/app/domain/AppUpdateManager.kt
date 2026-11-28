@@ -117,7 +117,10 @@ object AppUpdateManager {
                 requestMethod = "GET"
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
+                useCaches = false
+                instanceFollowRedirects = true
                 setRequestProperty("Accept", "application/vnd.github.v3+json")
+                setRequestProperty("Cache-Control", "no-cache")
                 setRequestProperty("User-Agent", "ZinkoStickers-Android-App")
             }
 

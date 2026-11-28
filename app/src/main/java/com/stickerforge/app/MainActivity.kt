@@ -33,6 +33,7 @@ import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.stickerforge.app.ui.components.AppUpdateDialog
 import com.stickerforge.app.ui.components.ShareTargetPackDialog
 import com.stickerforge.app.ui.components.SharedMediaPayload
 import com.stickerforge.app.ui.components.VideoSpeedConfigDialog
@@ -192,10 +193,30 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+
+                    if (uiState.isUpdateDialogVisible && uiState.availableUpdate != null) {
+                        AppUpdateDialog(
+                            updateInfo = uiState.availableUpdate!!,
+                            currentVersionName = BuildConfig.VERSION_NAME,
+                            isDownloading = uiState.isDownloadingUpdate,
+                            downloadProgress = uiState.updateDownloadProgress,
+                            readyToInstall = uiState.readyToInstallApk != null,
+                            errorMessage = uiState.updateErrorMessage,
+                            onUpdate = { stickerViewModel.startUpdateDownload(context) },
+                            onInstall = { stickerViewModel.installApk(context) },
+                            onDismiss = { stickerViewModel.dismissUpdateDialog() },
+                            onIgnoreThisVersion = { stickerViewModel.ignoreCurrentUpdate(context) }
+                        )
+                    }
                     }
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        stickerViewModel.checkForAppUpdateIfNeeded(applicationContext)
     }
 
     override fun onNewIntent(intent: Intent) {

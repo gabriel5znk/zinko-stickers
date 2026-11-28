@@ -128,6 +128,8 @@ class StickerViewModel(
     val uiState: StateFlow<StickerUiState> = _uiState.asStateFlow()
 
     private var lastPackCreationTime = 0L
+    private var lastAutoUpdateCheckMs = 0L
+    private val autoUpdateCheckIntervalMs = 30 * 60 * 1000L
 
     init {
         repository?.let { loadSavedData(it) }
@@ -471,9 +473,7 @@ class StickerViewModel(
                         packMaxDurationMs = activePack.effectiveMaxDurationMs
                     )
                     if (processed != null) {
-                        val baseFile = if (isAnim) {
-                            preserveAnimatedSourceFile(context, uri, processed.file)
-                        } else null
+                        val baseFile = preserveMediaSourceFile(context, uri, processed.file, isAnim)
 
                         processedItems.add(
                             PackStickerItem(
@@ -592,11 +592,9 @@ class StickerViewModel(
                         }
                     }.trim().take(125)
 
-                    val baseFile = if (willBeAnimated) {
-                        withContext(Dispatchers.IO) {
-                            preserveAnimatedSourceFile(context, Uri.fromFile(mediaResult.file), processed.file)
-                        }
-                    } else null
+                    val baseFile = withContext(Dispatchers.IO) {
+                        preserveMediaSourceFile(context, Uri.fromFile(mediaResult.file), processed.file, willBeAnimated)
+                    }
                     try { mediaResult.file.delete() } catch (ignored: Exception) {}
 
                     val newItem = PackStickerItem(
@@ -729,41 +727,7 @@ class StickerViewModel(
             try {
                 val stickersDir = File(context.filesDir, "stickers").apply { if (!exists()) mkdirs() }
 
-                val sourceUriToUse = if (currentSticker.isAnimated) {
-                    val sourceFile = try {
-                        if (currentSticker.sourceUri.scheme == "file" && currentSticker.sourceUri.path != null) {
-                            File(currentSticker.sourceUri.path!!)
-                        } else null
-                    } catch (e: Exception) { null }
-
-                    if (sourceFile != null && sourceFile.exists()) {
-                        currentSticker.sourceUri
-                    } else {
-                        val canOpen = try {
-                            context.contentResolver.openInputStream(currentSticker.sourceUri)?.use { true } ?: false
-                        } catch (e: Exception) { false }
-
-                        if (canOpen) {
-                            currentSticker.sourceUri
-                        } else {
-                            val baseFile = File(stickersDir, "base_${currentSticker.processedSticker.file.name}")
-                            if (!baseFile.exists() && currentSticker.processedSticker.file.exists()) {
-                                try {
-                                    currentSticker.processedSticker.file.copyTo(baseFile, overwrite = true)
-                                } catch (ignored: Exception) {}
-                            }
-                            if (baseFile.exists()) {
-                                Uri.fromFile(baseFile)
-                            } else if (currentSticker.processedSticker.file.exists()) {
-                                Uri.fromFile(currentSticker.processedSticker.file)
-                            } else {
-                                currentSticker.sourceUri
-                            }
-                        }
-                    }
-                } else {
-                    currentSticker.sourceUri
-                }
+                val sourceUriToUse = resolveEditableSourceUri(context, currentSticker, stickersDir)
 
                 val reprocessed = withContext(Dispatchers.IO) {
                     StickerProcessor.processImage(
@@ -1025,9 +989,7 @@ class StickerViewModel(
                         packMaxDurationMs = pack.effectiveMaxDurationMs
                     )
                     if (processed != null) {
-                        val baseFile = if (isAnim) {
-                            preserveAnimatedSourceFile(context, uri, processed.file)
-                        } else null
+                        val baseFile = preserveMediaSourceFile(context, uri, processed.file, isAnim)
 
                         processedItems.add(
                             PackStickerItem(
@@ -1159,11 +1121,9 @@ class StickerViewModel(
                         }
                     }.trim().take(125)
 
-                    val baseFile = if (willBeAnimated) {
-                        withContext(Dispatchers.IO) {
-                            preserveAnimatedSourceFile(context, Uri.fromFile(mediaResult.file), processed.file)
-                        }
-                    } else null
+                    val baseFile = withContext(Dispatchers.IO) {
+                        preserveMediaSourceFile(context, Uri.fromFile(mediaResult.file), processed.file, willBeAnimated)
+                    }
                     try { mediaResult.file.delete() } catch (ignored: Exception) {}
 
                     val newItem = PackStickerItem(
@@ -1736,7 +1696,16 @@ class StickerViewModel(
         _uiState.update { it.copy(warningMessage = null) }
     }
 
-    fun checkForAppUpdate(context: Context, isManualCheck: Boolean = false) {
+    fun checkForAppUpdateIfNeeded(context: Context) {
+        val state = _uiState.value
+        if (state.isUpdateChecking || state.isDownloadingUpdate) return
+        val now = System.currentTimeMillis()
+        if (lastAutoUpdateCheckMs == 0L || (now - lastAutoUpdateCheckMs) >= autoUpdateCheckIntervalMs) {
+            checkForAppUpdate(context, isManualCheck = false)
+        }
+    }
+
+    fun checkForAppUpdate(context: Context, isManualCheck: Boolean = false, retryOnFailure: Boolean = !isManualCheck) {
         if (_uiState.value.isUpdateChecking || _uiState.value.isDownloadingUpdate) return
 
         _uiState.update { it.copy(isUpdateChecking = true, updateErrorMessage = null) }
@@ -1747,6 +1716,7 @@ class StickerViewModel(
             }
 
             result.onSuccess { updateInfo ->
+                lastAutoUpdateCheckMs = System.currentTimeMillis()
                 if (updateInfo != null) {
                     val prefs = AppUpdatePreferences(context.applicationContext)
                     val ignoredTag = prefs.getIgnoredVersion()
@@ -1773,6 +1743,12 @@ class StickerViewModel(
                     }
                 }
             }.onFailure { error ->
+                if (!isManualCheck && retryOnFailure) {
+                    _uiState.update { it.copy(isUpdateChecking = false) }
+                    kotlinx.coroutines.delay(2500L)
+                    checkForAppUpdate(context, isManualCheck = false, retryOnFailure = false)
+                    return@launch
+                }
                 _uiState.update { state ->
                     state.copy(
                         isUpdateChecking = false,
@@ -1871,10 +1847,11 @@ class StickerViewModel(
                     speedConfig = VideoSpeedConfig(mode = com.stickerforge.app.model.VideoDurationMode.CUSTOM_SPEED, speedMultiplier = 3.0f),
                     extendedDuration = true
                 )
-                val preserved = preserveAnimatedSourceFile(
+                val preserved = preserveMediaSourceFile(
                     context = context,
                     sourceUri = Uri.fromFile(mediaResult.file),
-                    fallbackProcessedFile = sticker.processedSticker.file
+                    fallbackProcessedFile = sticker.processedSticker.file,
+                    isAnimated = sticker.isAnimated
                 )
                 try { mediaResult.file.delete() } catch (ignored: Exception) {}
                 val newUri = if (preserved != null && preserved.exists()) Uri.fromFile(preserved) else return@withContext null
@@ -1907,24 +1884,70 @@ class StickerViewModel(
         _uiState.update { it.copy(updateStatusMessage = null, updateErrorMessage = null) }
     }
 
+    private fun resolveEditableSourceUri(
+        context: Context,
+        currentSticker: PackStickerItem,
+        stickersDir: File
+    ): Uri {
+        val sourceFile = try {
+            if (currentSticker.sourceUri.scheme == "file" && currentSticker.sourceUri.path != null) {
+                File(currentSticker.sourceUri.path!!)
+            } else null
+        } catch (e: Exception) { null }
+
+        if (sourceFile != null && sourceFile.exists()) {
+            return currentSticker.sourceUri
+        }
+
+        val canOpen = try {
+            context.contentResolver.openInputStream(currentSticker.sourceUri)?.use { true } ?: false
+        } catch (e: Exception) { false }
+
+        if (canOpen) {
+            return currentSticker.sourceUri
+        }
+
+        val baseFile = File(stickersDir, "base_${currentSticker.processedSticker.file.name}")
+        if (!baseFile.exists() && currentSticker.processedSticker.file.exists()) {
+            try {
+                currentSticker.processedSticker.file.copyTo(baseFile, overwrite = true)
+            } catch (ignored: Exception) {}
+        }
+        return when {
+            baseFile.exists() -> Uri.fromFile(baseFile)
+            currentSticker.processedSticker.file.exists() -> Uri.fromFile(currentSticker.processedSticker.file)
+            else -> currentSticker.sourceUri
+        }
+    }
+
     /**
-     * Preserva el archivo fuente original (video/GIF de hasta ~29s o mas) para que la edicion de velocidad
-     * posterior en CropScreen conserve la duracion real disponible. Si falla, usa el WebP procesado.
+     * Preserva el archivo fuente original (video/GIF o imagen estatica) para que la edicion
+     * posterior en CropScreen conserve la duracion/resolucion disponible incluso tras cerrar la app.
      */
-    private fun preserveAnimatedSourceFile(
+    private fun preserveMediaSourceFile(
         context: Context,
         sourceUri: Uri,
-        fallbackProcessedFile: File
+        fallbackProcessedFile: File,
+        isAnimated: Boolean
     ): File? {
         val stickersDir = File(context.filesDir, "stickers").apply {
             if (!exists()) mkdirs()
         }
         val baseName = fallbackProcessedFile.nameWithoutExtension
         val mime = try { context.contentResolver.getType(sourceUri) } catch (e: Exception) { null }
-        val ext = when {
-            mime?.contains("gif", ignoreCase = true) == true || sourceUri.toString().endsWith(".gif", ignoreCase = true) -> "gif"
-            mime?.contains("webp", ignoreCase = true) == true || sourceUri.toString().endsWith(".webp", ignoreCase = true) -> "webp"
-            else -> "mp4"
+        val rawUri = sourceUri.toString().lowercase()
+        val ext = if (isAnimated) {
+            when {
+                mime?.contains("gif", ignoreCase = true) == true || rawUri.endsWith(".gif") -> "gif"
+                mime?.contains("webp", ignoreCase = true) == true || rawUri.endsWith(".webp") -> "webp"
+                else -> "mp4"
+            }
+        } else {
+            when {
+                mime?.contains("png", ignoreCase = true) == true || rawUri.endsWith(".png") -> "png"
+                mime?.contains("webp", ignoreCase = true) == true || rawUri.endsWith(".webp") -> "webp"
+                else -> "jpg"
+            }
         }
         val destFile = File(stickersDir, "source_${baseName}.$ext")
         try {

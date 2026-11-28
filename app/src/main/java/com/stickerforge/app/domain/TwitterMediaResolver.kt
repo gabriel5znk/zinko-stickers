@@ -55,12 +55,11 @@ object TwitterMediaResolver {
             throw IllegalArgumentException("La URL debe comenzar con http:// o https://")
         }
 
-        // 1. Si es un enlace directo de video o imagen twimg/mp4/gif
+        // 1. Si es un enlace directo de video, GIF o imagen twimg
         if (isDirectMediaUrl(trimmed)) {
             DiagnosticLogger.log("TwitterResolver", "Enlace directo de medio detectado: $trimmed")
             val downloadedFile = downloadFile(context, trimmed)
-            val isVideo = downloadedFile.name.endsWith(".mp4", ignoreCase = true) ||
-                    downloadedFile.name.endsWith(".webm", ignoreCase = true)
+            val isVideo = isDownloadedFileVideo(downloadedFile, trimmed)
             return TwitterMediaResult(
                 file = downloadedFile,
                 username = null,
@@ -196,6 +195,33 @@ object TwitterMediaResolver {
                                 break
                             }
                         }
+
+                        // Fallback a foto estatica si no se encontro video ni GIF
+                        if (resolvedMediaUrl.isNullOrBlank()) {
+                            for (i in 0 until mediaDetails.length()) {
+                                val media = mediaDetails.getJSONObject(i)
+                                val mediaUrl = media.optString("media_url_https").ifBlank { media.optString("media_url") }
+                                if (isImageMediaUrl(mediaUrl)) {
+                                    resolvedMediaUrl = mediaUrl
+                                    break
+                                }
+                            }
+                        }
+                    }
+
+                    // Fallback adicional a array root "photos" de syndication
+                    if (resolvedMediaUrl.isNullOrBlank()) {
+                        val photosArr = root.optJSONArray("photos")
+                        if (photosArr != null) {
+                            for (i in 0 until photosArr.length()) {
+                                val pObj = photosArr.optJSONObject(i) ?: continue
+                                val pUrl = pObj.optString("url").ifBlank { pObj.optString("media_url_https") }
+                                if (isImageMediaUrl(pUrl)) {
+                                    resolvedMediaUrl = pUrl
+                                    break
+                                }
+                            }
+                        }
                     }
 
                     // Tambien revisar el objeto root "video" de syndication
@@ -228,33 +254,31 @@ object TwitterMediaResolver {
             }
         }
 
-        // 5. Estrategia C: FxTwitter Direct Video Redirect
+        // 5. Estrategia C: FxTwitter Direct Media Redirect
         if (resolvedMediaUrl.isNullOrBlank()) {
             try {
-                DiagnosticLogger.log("TwitterResolver", "Consultando Direct Video Redirect...")
+                DiagnosticLogger.log("TwitterResolver", "Consultando Direct Media Redirect...")
                 val directSubdomainUrl = "https://d.fxtwitter.com/status/$tweetId"
                 val finalUrl = resolveRedirectUrl(directSubdomainUrl)
                     ?: resolveRedirectUrl("https://d.fxtwitter.com/$effectiveUsername/status/$tweetId")
-                if (finalUrl != null && (finalUrl.contains(".mp4") || finalUrl.contains("video.twimg.com") || finalUrl.contains("tweet_video"))) {
+                if (finalUrl != null && (isPlayableMediaUrl(finalUrl) || isImageMediaUrl(finalUrl) ||
+                        finalUrl.contains("video.twimg.com") || finalUrl.contains("tweet_video"))) {
                     resolvedMediaUrl = finalUrl
-                    DiagnosticLogger.log("TwitterResolver", "Direct Video resolvio mediaUrl: $resolvedMediaUrl")
+                    DiagnosticLogger.log("TwitterResolver", "Direct Media resolvio mediaUrl: $resolvedMediaUrl")
                 }
             } catch (e: Exception) {
-                DiagnosticLogger.logError("TwitterResolver", "Direct Video fallo: ${e.message}", e)
+                DiagnosticLogger.logError("TwitterResolver", "Direct Media fallo: ${e.message}", e)
             }
         }
 
         if (resolvedMediaUrl.isNullOrBlank()) {
             DiagnosticLogger.logError("TwitterResolver", "No se pudo extraer ninguna URL de medio en ninguna estrategia")
-            throw IllegalStateException("No se pudo extraer ningun video o GIF del tweet. Verifica que el tweet sea publico y contenga un video o GIF.")
+            throw IllegalStateException("No se pudo extraer ningun video, GIF o imagen del tweet. Verifica que el tweet sea publico y contenga medios.")
         }
 
         DiagnosticLogger.log("TwitterResolver", "Iniciando descarga de: $resolvedMediaUrl")
         val downloadedFile = downloadFile(context, resolvedMediaUrl)
-        val isVideo = downloadedFile.name.endsWith(".mp4", ignoreCase = true) ||
-                downloadedFile.name.endsWith(".webm", ignoreCase = true) ||
-                resolvedMediaUrl.contains(".mp4", ignoreCase = true) ||
-                resolvedMediaUrl.contains("tweet_video", ignoreCase = true)
+        val isVideo = isDownloadedFileVideo(downloadedFile, resolvedMediaUrl)
 
         DiagnosticLogger.log("TwitterResolver", "Descarga completada: ${downloadedFile.name}, size=${downloadedFile.length()} bytes, isVideo=$isVideo, user=$authorName")
         return TwitterMediaResult(
@@ -428,6 +452,26 @@ object TwitterMediaResolver {
                         .replace(Regex("\\.(jpg|jpeg|png|webp)(\\?.*)?$", RegexOption.IGNORE_CASE), ".mp4")
                 }
             }
+
+            // 4. Fallback a fotos estaticas en 'photos'
+            for (i in 0 until photosArr.length()) {
+                val photoItem = photosArr.optJSONObject(i) ?: continue
+                val pUrl = photoItem.optString("url")
+                if (isImageMediaUrl(pUrl)) {
+                    return pUrl
+                }
+            }
+        }
+
+        // 5. Fallback a fotos estaticas en 'all'
+        if (allArr != null && allArr.length() > 0) {
+            for (i in 0 until allArr.length()) {
+                val item = allArr.optJSONObject(i) ?: continue
+                val itemUrl = item.optString("url")
+                if (isImageMediaUrl(itemUrl)) {
+                    return itemUrl
+                }
+            }
         }
 
         return null
@@ -446,8 +490,38 @@ object TwitterMediaResolver {
                 lower.contains("/tweet_video/")
     }
 
+    internal fun isImageMediaUrl(url: String): Boolean {
+        if (url.isBlank()) return false
+        val lower = url.lowercase()
+        if (lower.contains("tweet_video_thumb")) return false
+        return lower.endsWith(".jpg") ||
+                lower.endsWith(".jpeg") ||
+                lower.endsWith(".png") ||
+                lower.endsWith(".webp") ||
+                lower.contains(".jpg?") ||
+                lower.contains(".jpeg?") ||
+                lower.contains(".png?") ||
+                lower.contains(".webp?") ||
+                lower.contains("format=jpg") ||
+                lower.contains("format=jpeg") ||
+                lower.contains("format=png") ||
+                lower.contains("format=webp") ||
+                lower.contains("pbs.twimg.com/media/")
+    }
+
+    private fun isDownloadedFileVideo(file: File, sourceUrl: String): Boolean {
+        val name = file.name.lowercase()
+        if (name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".png") || name.endsWith(".webp")) {
+            return false
+        }
+        return name.endsWith(".mp4") ||
+                name.endsWith(".webm") ||
+                sourceUrl.contains(".mp4", ignoreCase = true) ||
+                sourceUrl.contains("tweet_video", ignoreCase = true)
+    }
+
     fun isDirectMediaUrl(url: String): Boolean {
-        return isPlayableMediaUrl(url)
+        return isPlayableMediaUrl(url) || isImageMediaUrl(url)
     }
 
     private fun calculateSyndicationToken(id: String): String {
@@ -534,13 +608,24 @@ object TwitterMediaResolver {
         return currentUrl
     }
 
-    private fun downloadFile(context: Context, downloadUrl: String): File {
-        val extension = when {
-            downloadUrl.contains(".gif", ignoreCase = true) -> ".gif"
-            downloadUrl.contains(".webm", ignoreCase = true) -> ".webm"
+    private fun detectMediaExtension(url: String, contentType: String? = null): String {
+        val lower = url.lowercase()
+        val ct = contentType?.lowercase().orEmpty()
+        return when {
+            lower.contains(".gif") || ct.contains("image/gif") -> ".gif"
+            lower.contains(".webm") || ct.contains("video/webm") -> ".webm"
+            lower.contains(".png") || lower.contains("format=png") || ct.contains("image/png") -> ".png"
+            lower.contains(".webp") || lower.contains("format=webp") || ct.contains("image/webp") -> ".webp"
+            lower.contains(".jpg") || lower.contains(".jpeg") || lower.contains("format=jpg") ||
+                lower.contains("format=jpeg") || ct.contains("image/jpeg") -> ".jpg"
+            ct.startsWith("image/") -> ".jpg"
             else -> ".mp4"
         }
-        val targetFile = File(context.cacheDir, "twitter_temp_${System.currentTimeMillis()}$extension")
+    }
+
+    private fun downloadFile(context: Context, downloadUrl: String): File {
+        var extension = detectMediaExtension(downloadUrl)
+        var targetFile = File(context.cacheDir, "twitter_temp_${System.currentTimeMillis()}$extension")
 
         var conn: HttpURLConnection? = null
         var inputStream: InputStream? = null
@@ -570,7 +655,14 @@ object TwitterMediaResolver {
                 status = conn.responseCode
             }
 
-            DiagnosticLogger.log("TwitterResolver", "downloadFile HTTP code=$status, type=${conn.contentType}, len=${conn.contentLengthLong}")
+            val contentType = conn.contentType
+            val refinedExt = detectMediaExtension(downloadUrl, contentType)
+            if (refinedExt != extension) {
+                extension = refinedExt
+                targetFile = File(context.cacheDir, "twitter_temp_${System.currentTimeMillis()}$extension")
+            }
+
+            DiagnosticLogger.log("TwitterResolver", "downloadFile HTTP code=$status, type=$contentType, len=${conn.contentLengthLong}")
             if (status !in 200..299 && status != 206) {
                 throw IllegalStateException("El servidor devolvio el codigo de error $status al descargar el medio.")
             }
@@ -596,7 +688,9 @@ object TwitterMediaResolver {
             outputStream = null
             targetFile.setReadable(true, false)
 
-            normalizeMp4Brands(targetFile)
+            if (extension == ".mp4") {
+                normalizeMp4Brands(targetFile)
+            }
 
             val hexHeader = if (targetFile.exists() && targetFile.length() >= 12) {
                 try {

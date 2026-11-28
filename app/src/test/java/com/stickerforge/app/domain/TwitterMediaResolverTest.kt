@@ -116,7 +116,7 @@ class TwitterMediaResolverTest {
     }
 
     @Test
-    fun testExtractPlayableMediaUrl_withPhotosOnlyReturnsNull() {
+    fun testExtractPlayableMediaUrl_withPhotosOnlyReturnsPhotoUrl() {
         val tweetJson = JSONObject("""
             {
                 "media": {
@@ -131,7 +131,15 @@ class TwitterMediaResolverTest {
         """.trimIndent())
 
         val resolved = TwitterMediaResolver.extractPlayableMediaUrlFromTweetJson(tweetJson)
-        assertNull(resolved)
+        assertEquals("https://pbs.twimg.com/media/static_picture.jpg", resolved)
+    }
+
+    @Test
+    fun testIsImageMediaUrl() {
+        assertTrue(TwitterMediaResolver.isImageMediaUrl("https://pbs.twimg.com/media/static_picture.jpg"))
+        assertTrue(TwitterMediaResolver.isImageMediaUrl("https://pbs.twimg.com/media/abc?format=png&name=large"))
+        assertFalse(TwitterMediaResolver.isImageMediaUrl("https://pbs.twimg.com/tweet_video_thumb/abc.jpg"))
+        assertFalse(TwitterMediaResolver.isImageMediaUrl("https://video.twimg.com/tweet_video/abc.mp4"))
     }
 
     @Test
